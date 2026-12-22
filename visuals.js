@@ -61,9 +61,12 @@ const Visuals = (canvas) => {
           u=vec2(u.x*.5,u.y)+.5;
           vec2 a=(u.x<0.||u.x>1.||u.y<0.||u.y>1.)?vec2(0.):texture2D(tag,u).rg;
           float on=smoothstep(.22,.62,a.r-(rough-.5)*.34); // rough edges, like a cap spitting on a wall
-          if(i==0){float mist=min(1.,a.g*1.1)*.72;c=mix(c,vec3(.03,.0,.07),mist);solid=mix(solid,1.,mist);}
+          if(i==0){float mist=min(1.,a.g*1.1)*(.72-.5*clear);c=mix(c,vec3(.03,.0,.07),mist);solid=mix(solid,1.,mist);}
           vec3 ink=i==0?mix(vec3(1.,.12,.52),vec3(1.,.93,.2),smoothstep(-.28,.3,-p.y+p.x*.25+(patchy-.5)*.3)):candy(z*.62+.32);
-          on*=i==0?.86+.14*patchy:.8-.35*z;
+          if(i==0){ // with a video to see, the letters keep a solid outline and thin out inside
+            float e=.0075,inside=min(min(texture2D(tag,u+vec2(e,0.)).r,texture2D(tag,u-vec2(e,0.)).r),min(texture2D(tag,u+vec2(0.,e*2.)).r,texture2D(tag,u-vec2(0.,e*2.)).r));
+            on*=(.86+.14*patchy)*(1.-.74*clear*smoothstep(.3,.9,inside));
+          }else on*=(.8-.35*z)*(1.-.8*clear);
           c=mix(c,ink*(.84+.26*rough),on);solid=mix(solid,1.,on);
           if(i==0)c+=on*glitter(p+3.,30.,.5+.4*high)*(.35+high*.8);
         }
