@@ -2,7 +2,7 @@
 
 A music visualizer that sprays graffiti, throws glitter and glitches like it's 2001, all seen through a VR-style lens that splits the colours at the edges.
 
-![Chrome bubble letters that say LOUD, with dripping spray paint, crowns, stars and glitter around them](preview.jpg)
+![Chrome bubble letters that say Chloe de Gucci, with dripping spray paint, crowns, stars and glitter around them](preview.jpg)
 
 ## Play with it
 

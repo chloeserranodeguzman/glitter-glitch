@@ -9,7 +9,7 @@ button:active,.button:active,[aria-pressed=true]{border-color:#6f6b8a #fff #fff 
 [aria-pressed=true],#beat[aria-pressed=true]{background:var(--lime)}
 .button input{position:absolute;opacity:0;width:1px;height:1px}
 .tag{cursor:text}
-.tag input{width:7.5em;height:30px;padding:0 6px;font:inherit;font-size:16px;color:inherit;text-transform:uppercase;background:#fff;border:2px solid;border-color:#6f6b8a #fff #fff #6f6b8a;border-radius:0}
+.tag input{width:11.5em;height:30px;padding:0 6px;font:inherit;font-size:16px;color:inherit;text-transform:uppercase;background:#fff;border:2px solid;border-color:#6f6b8a #fff #fff #6f6b8a;border-radius:0}
 :focus-visible,.button:focus-within{outline:3px solid var(--ink);outline-offset:-5px}
 #hint,#note{position:fixed;left:50%;top:14px;translate:-50% 0;margin:0;padding:6px 12px;max-width:calc(100% - 24px);background:var(--ink);color:#fff;pointer-events:none;transition:opacity .4s}
 #note{top:auto;bottom:140px;background:var(--lime);color:var(--ink)}

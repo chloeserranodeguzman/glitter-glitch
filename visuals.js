@@ -142,14 +142,22 @@ const Visuals = (canvas) => {
   function write(word) {
     const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
     const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 1024, 512);
-    const text = (word || '').toUpperCase(), font = (s) => `${s}px "Rubik Wet Paint", Impact, sans-serif`;
+    const words = (word || '').toUpperCase().split(/\s+/).filter(Boolean), font = (s) => `${s}px "Rubik Wet Paint", Impact, sans-serif`;
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-    g.font = font(300);
-    const s = Math.min(300, 300 * 860 / Math.max(1, g.measureText(text).width)); g.font = font(s);
+    // Try every way to break the words into up to three lines and keep the one with the biggest letters
+    g.font = font(100);
+    let lines = [], s = 0;
+    for (let cuts = 0; cuts < 2 ** Math.max(0, words.length - 1); cuts++) {
+      const rows = words.reduce((r, w, i) => { if (i && !(cuts >> (i - 1) & 1)) r[r.length - 1] += ` ${w}`; else r.push(w); return r; }, []);
+      const fits = Math.min(300, 86000 / Math.max(1, ...rows.map((r) => g.measureText(r).width)), 430 / rows.length);
+      if (rows.length < 4 && fits > s) { s = fits; lines = rows; }
+    }
+    g.font = font(s); g.lineWidth = s * .16;
+    const each = (f) => lines.forEach((l, i) => f(l, 512, 256 + (i - (lines.length - 1) / 2) * s * .98));
     g.globalCompositeOperation = 'lighter';
-    g.strokeStyle = g.fillStyle = '#0f0'; g.lineWidth = s * .16;
-    g.strokeText(text, 512, 256); g.fillText(text, 512, 256);
-    g.fillStyle = '#f00'; g.fillText(text, 512, 256);
+    g.strokeStyle = g.fillStyle = '#0f0';
+    each((...a) => { g.strokeText(...a); g.fillText(...a); });
+    g.fillStyle = '#f00'; each((...a) => g.fillText(...a));
     gl.bindTexture(gl.TEXTURE_2D, tag);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
