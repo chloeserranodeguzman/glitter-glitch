@@ -17,15 +17,15 @@ const Visuals = (canvas) => {
   const QUAD = 'attribute vec2 p;varying vec2 v;void main(){v=p;gl_Position=vec4(p*2.-1.,0.,1.);}';
 
   const programs = {
-    fade: [QUAD, `${HEAD}uniform sampler2D paint;uniform float t,push;${NOISE}
+    fade: [QUAD, `${HEAD}uniform sampler2D paint;uniform float t,push,keep;${NOISE}
       void main(){
         vec2 d=v-.5;
         vec2 u=.5+d*(1.-push)+vec2(0.,.0009)*(.4+noise(vec2(v.x*40.,2.))); // outwards, and dripping down
-        gl_FragColor=max(texture2D(paint,u)*.9945-.0012,0.);
+        gl_FragColor=max(texture2D(paint,u)*keep-.0012,0.);
       }`],
     spray: [`attribute vec4 dot_;attribute vec4 ink;varying vec4 c;void main(){c=ink;gl_Position=vec4(dot_.xy*2.-1.,0.,1.);gl_PointSize=dot_.z;}`,
       `precision mediump float;varying vec4 c;void main(){float r=length(gl_PointCoord-.5)*2.;float a=c.a*smoothstep(1.,.35,r);gl_FragColor=vec4(c.rgb*a,a);}`],
-    scene: [QUAD, `${HEAD}uniform sampler2D paint,tag;uniform vec2 size,look;uniform float t,bass,mid,high,kick,flow;${NOISE}
+    scene: [QUAD, `${HEAD}uniform sampler2D paint,tag,mine;uniform vec2 size,look,hand;uniform float t,bass,mid,high,kick,flow,force;${NOISE}
       float star(vec2 p,float r){p=abs(p)/r;return smoothstep(1.,0.,length(p))*min(1.,.05/(p.x*p.y*6.+.02))+smoothstep(.16,.0,length(p));}
       vec3 glitter(vec2 p,float density,float cover){
         vec3 sum=vec3(0.);
@@ -66,15 +66,24 @@ const Visuals = (canvas) => {
         vec3 chrome=mix(vec3(.78,.86,1.),candy(shine*.3+.1),.52)*(.6+.5*smoothstep(-.2,.9,sin(shine*2.2)));
         c=mix(c,chrome,face.r);
         c+=face.r*glitter(p+3.,30.,.6+.4*high)*(.5+high*.9);
+        // Whatever the visitor sprayed goes over everything, thick with glitter
+        vec4 m=texture2D(mine,v);
+        c=c*(1.-m.a)+m.rgb*(.88+.24*noise(v*size*.09));
+        c+=m.a*glitter(p+5.,22.,.95)*1.5;
+        vec2 near=(v-hand)*vec2(wide,1.);
+        c+=glitter(p+t*.12,11.,1.)*exp(-dot(near,near)*22.)*force*2.2;
         // Loose glitter in the air
         c+=glitter(p*(1.-.05*bass)+9.,6.,.4+.35*high)*(.6+.6*high);
         gl_FragColor=vec4(c,1.);
       }`],
-    lens: [QUAD, `${HEAD}uniform sampler2D scene;uniform vec2 size;uniform float t,bass,kick,wild,glitch;${NOISE}
+    lens: [QUAD, `${HEAD}uniform sampler2D scene;uniform vec2 size,hand;uniform float t,bass,kick,wild,glitch,force;${NOISE}
       vec3 at(vec2 u){return texture2D(scene,1.-abs(1.-abs(u))).rgb;}
       void main(){
         float wide=size.x/size.y;vec2 d=(v-.5)*vec2(min(wide,1.6),1.);float r=dot(d,d);
         vec2 u=.5+(v-.5)*(.9+(.17+.07*bass)*r);
+        // A bubble in the lens under the visitor's finger
+        vec2 near=(v-hand)*vec2(wide,1.);float bubble=exp(-dot(near,near)*26.)*force;
+        u-=(v-hand)*bubble*.32;
         // Glitch: rows and blocks slip sideways for a few frames at a time. Things move, they do not flash.
         float tick=floor(t*(9.+5.*wild));
         float row=floor(u.y*(10.+22.*hash(vec2(tick,3.))));
@@ -84,7 +93,7 @@ const Visuals = (canvas) => {
         u.x+=slip;
         if(chunk>.5){vec2 px=vec2(70.*wide,70.);u=(floor(u*px)+.5)/px+vec2(.03,-.02)*(hash(cell)-.5)*4.;}
         // The VR part: red, green and blue bend by different amounts, more towards the edge
-        vec2 split=(v-.5)*(r*(.035+.05*bass+.05*wild*kick)+.0012)+vec2(slip*.12+glitch*.004,0.);
+        vec2 split=(v-.5)*(r*(.035+.05*bass+.05*wild*kick)+.0012)+vec2(slip*.12+glitch*.004,0.)+(v-hand)*bubble*.16;
         vec3 c=vec3(0.),w=vec3(0.);
         for(int i=0;i<5;i++){
           float k=float(i)/4.;vec3 m=vec3(max(0.,1.-k*2.),1.-abs(k*2.-1.),max(0.,k*2.-1.))+.04;
@@ -127,14 +136,14 @@ const Visuals = (canvas) => {
     return { t, f, w, h };
   }
 
-  let W = 0, H = 0, quality = 1, paint, spare, scene;
+  let W = 0, H = 0, quality = 1, paint, spare, scene, mine;
   function fit() {
     const k = Math.min(1.5, window.devicePixelRatio || 1) * quality;
     const w = Math.max(2, Math.round(canvas.clientWidth * k)), h = Math.max(2, Math.round(canvas.clientHeight * k));
     if (w === W && h === H) return;
     W = canvas.width = w; H = canvas.height = h;
-    [paint, spare, scene].forEach((o) => { if (o) { gl.deleteTexture(o.t); gl.deleteFramebuffer(o.f); } });
-    paint = target(w, h); spare = target(w, h); scene = target(w, h);
+    [paint, spare, scene, mine].forEach((o) => { if (o) { gl.deleteTexture(o.t); gl.deleteFramebuffer(o.f); } });
+    paint = target(w, h); spare = target(w, h); scene = target(w, h); mine = target(w, h);
   }
 
   // The tag is drawn in 2D: red is the face of the letters, green the fat outline with its drips
@@ -166,8 +175,8 @@ const Visuals = (canvas) => {
 
   // --- Spray cans ---
   const INKS = [[1, .25, .6], [.72, 1, .22], [.2, .9, 1], [.66, .42, 1], [1, .85, .2], [1, 1, 1]];
-  let list = [], drips = [];
-  const dot = (x, y, r, c, a) => { if (list.length < 8 * 2400) list.push(x, y, r * H, 0, c[0], c[1], c[2], a); };
+  let list = [], own = [], drips = [];
+  const dot = (x, y, r, c, a, to = list) => { if (to.length < 8 * 2400) to.push(x, y, r * H, 0, c[0], c[1], c[2], a); };
   function puff(x, y, size, c, n) { // a cloud of paint: dense in the middle, specks outside
     dot(x, y, size * .9, c, .16);
     for (let i = 0; i < n; i++) {
@@ -219,6 +228,15 @@ const Visuals = (canvas) => {
     const a = prog.a('p'); if (a >= 0) { gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
   }
 
+  function stamp(to, data) {
+    gl.useProgram(P.spray.p); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.bindBuffer(gl.ARRAY_BUFFER, dots); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.DYNAMIC_DRAW);
+    const a = P.spray.a('dot_'), b = P.spray.a('ink');
+    gl.enableVertexAttribArray(a); gl.enableVertexAttribArray(b);
+    gl.vertexAttribPointer(a, 4, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(b, 4, gl.FLOAT, false, 32, 16);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, to.f); gl.drawArrays(gl.POINTS, 0, data.length / 8);
+    gl.disableVertexAttribArray(a); gl.disableVertexAttribArray(b); gl.disable(gl.BLEND);
+  }
   function draw(t, dt, sound, wild, aim) {
     // If the device struggles, draw fewer pixels
     slow = dt > .03 ? slow + 1 : Math.max(0, slow - .5);
@@ -239,24 +257,44 @@ const Visuals = (canvas) => {
     });
     doodles = doodles.filter((d) => scribble(d, dt));
     drips = drips.filter((d) => (d.left -= dt) > 0);
-    drips.forEach((d) => { for (let k = 0; k < 3; k++) { d.y -= d.v * dt / 3; dot(d.x, d.y, .006 + .004 * d.left, d.c, .85); } });
+    drips.forEach((d) => { for (let k = 0; k < 3; k++) { d.y -= d.v * dt / 3; dot(d.x, d.y, (d.own ? .011 : .006) + .004 * d.left, d.c, .85, d.own ? own : list); } });
 
-    gl.disable(gl.BLEND);
-    use(P.fade, spare, [['paint', paint.t]], { t, push: .0015 + .009 * bass });
-    [paint, spare] = [spare, paint];
-    if (list.length) {
-      gl.useProgram(P.spray.p); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      gl.bindBuffer(gl.ARRAY_BUFFER, dots); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(list), gl.DYNAMIC_DRAW);
-      const a = P.spray.a('dot_'), b = P.spray.a('ink');
-      gl.enableVertexAttribArray(a); gl.enableVertexAttribArray(b);
-      gl.vertexAttribPointer(a, 4, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(b, 4, gl.FLOAT, false, 32, 16);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, paint.f); gl.drawArrays(gl.POINTS, 0, list.length / 8);
-      gl.disableVertexAttribArray(a); gl.disableVertexAttribArray(b); gl.disable(gl.BLEND);
-      list = [];
-    }
-    use(P.scene, scene, [['paint', paint.t], ['tag', tag]], { size: [W, H], look, t, bass, mid, high, kick, flow });
-    use(P.lens, null, [['scene', scene.t]], { size: [W, H], t, bass, kick, wild: w, glitch });
+    const layer = (from, dots, push, keep) => { // fade what was there, then add this frame's dots
+      gl.disable(gl.BLEND);
+      use(P.fade, spare, [['paint', from.t]], { t, push, keep });
+      const to = spare; spare = from;
+      if (dots.length) stamp(to, dots);
+      return to;
+    };
+    paint = layer(paint, list, .0015 + .009 * bass, .9945); list = [];
+    mine = layer(mine, own, 0, .9988); own = [];
+    force += ((hold ? 1 : 0) - force) * (hold ? .25 : .06);
+    use(P.scene, scene, [['paint', paint.t], ['tag', tag], ['mine', mine.t]], { size: [W, H], look, hand, force, t, bass, mid, high, kick, flow });
+    use(P.lens, null, [['scene', scene.t]], { size: [W, H], hand, force, t, bass, kick, wild: w, glitch });
   }
 
-  return { draw, write, spray(x, y) { puff(x, y, .06, INKS[(performance.now() / 900 | 0) % INKS.length], 22); } };
+  // --- The visitor's can ---
+  let hold = false, hand = [.5, .5], force = 0, ink = 0;
+  const under = (x, y) => { // the lens bends the picture, so undo that to land right under the pointer
+    const dx = x - .5, dy = y - .5, r = (dx * Math.min(W / H, 1.6)) ** 2 + dy * dy, k = .9 + .19 * r;
+    return [.5 + dx * k, .5 + dy * k];
+  };
+  function spray(x, y, burst) {
+    const [X, Y] = under(x, y), a = INKS[Math.floor(ink) % 5], b = INKS[(Math.floor(ink) + 1) % 5], f = ink % 1;
+    const c = a.map((v, i) => v + (b[i] - v) * f), size = burst ? .17 : .085;
+    ink += .012; // the colour drifts as you go
+    dot(X, Y, size, c, .6, own); dot(X, Y, size * .6, c, .9, own);
+    for (let i = 0; i < (burst ? 70 : 12); i++) {
+      const n = Math.random() * 6.283, d = size * (.4 + Math.random() * (burst ? .9 : .55));
+      dot(X + Math.cos(n) * d * H / W, Y + Math.sin(n) * d, .005 + Math.random() * .012, c, .9, own);
+    }
+    if (Math.random() < (burst ? 1 : .09)) for (let i = 0; i < (burst ? 4 : 1); i++) drips.push({ own: true, x: X + (Math.random() - .5) * size * .7 * H / W, y: Y, v: .1 + Math.random() * .2, left: .7 + Math.random() * 1.3, c });
+  }
+
+  return {
+    draw, write,
+    down(x, y) { hold = true; hand = [x, y]; ink = Math.floor(ink) + 1; spray(x, y, true); },
+    move(x, y) { hand = [x, y]; spray(x, y); },
+    up() { hold = false; },
+  };
 };

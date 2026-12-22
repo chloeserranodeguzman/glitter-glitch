@@ -32,13 +32,13 @@
   // Drag to spray; moving the pointer also shifts the layers, which gives the depth
   let aim = [0, 0], wild = false, down = false, px = 0, py = 0;
   const spot = (e) => [e.clientX / innerWidth, 1 - e.clientY / innerHeight];
-  stage.addEventListener('pointerdown', (e) => { down = true; stage.setPointerCapture(e.pointerId); [px, py] = spot(e); show.spray(px, py); document.body.classList.add('sprayed'); run(); });
+  stage.addEventListener('pointerdown', (e) => { down = true; stage.setPointerCapture(e.pointerId); [px, py] = spot(e); show.down(px, py); document.body.classList.add('sprayed'); run(); });
   stage.addEventListener('pointermove', (e) => {
     const [x, y] = spot(e); aim = [x - .5, y - .5];
-    if (down) { const n = Math.min(12, 1 + Math.hypot(x - px, y - py) / .012 | 0); for (let i = 1; i <= n; i++) show.spray(px + (x - px) * i / n, py + (y - py) * i / n); }
+    if (down) { const n = Math.min(24, 1 + Math.hypot(x - px, y - py) / .012 | 0); for (let i = 1; i <= n; i++) show.move(px + (x - px) * i / n, py + (y - py) * i / n); }
     [px, py] = [x, y];
   });
-  ['pointerup', 'pointercancel'].forEach((k) => stage.addEventListener(k, () => { down = false; }));
+  ['pointerup', 'pointercancel'].forEach((k) => stage.addEventListener(k, () => { down = false; show.up(); }));
 
   // A page that embeds this one can send its own music levels: { app, bass, mid, high }, each 0 to 1.
   // { app, stop: true } stops the sound playing in here.
