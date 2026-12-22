@@ -23,6 +23,7 @@ A music visualizer that sprays graffiti and throws glitter over weird clips from
 | `visuals.js` | WebGL. One pass remembers the paint and lets it drip, one draws the wall, tag and glitter, one glitches the picture and bends it through the lens |
 | `clips.js` | The list of episodes, and the YouTube player that sits behind the see-through canvas |
 | `app.js` | Buttons, pointer and the frame loop |
+| `index.html` | The page. It checks for newer files on every visit, so changes show up right away |
 
 The lettering is [Chronic](https://www.fontspace.com/chronic-font-f42019) by Johan Waldenström of [11-D](http://www.11-D.net), who lets anyone share it but not sell it. The designer's note is in `fonts/chronic-readme.txt`. Letters it doesn't have, such as é, come from [Sedgwick Ave Display](https://fonts.google.com/specimen/Sedgwick+Ave+Display).
 
