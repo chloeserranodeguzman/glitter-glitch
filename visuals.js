@@ -1,0 +1,254 @@
+// Three WebGL passes per frame:
+//   1. paint  a canvas that remembers: spray dots land on it, drift outwards and fade
+//   2. scene  liquid chrome, the paint, the 3D tag and the glitter
+//   3. lens   glitch blocks, then a VR-style lens that bends the edges and splits the colours
+const Visuals = (canvas) => {
+  const gl = canvas.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'high-performance' });
+  if (!gl) return null;
+
+  const NOISE = `
+    float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+    float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+    vec3 candy(float h){ // pink, lime, aqua and lilac, looping
+      h=fract(h)*4.;vec3 a=vec3(1.,.25,.6),b=vec3(.72,1.,.22),c=vec3(.2,.9,1.),d=vec3(.66,.42,1.);
+      return h<1.?mix(a,d,h):h<2.?mix(d,c,h-1.):h<3.?mix(c,b,h-2.):mix(b,a,h-3.);
+    }`;
+  const HEAD = 'precision highp float;varying vec2 v;';
+  const QUAD = 'attribute vec2 p;varying vec2 v;void main(){v=p;gl_Position=vec4(p*2.-1.,0.,1.);}';
+
+  const programs = {
+    fade: [QUAD, `${HEAD}uniform sampler2D paint;uniform float t,push;${NOISE}
+      void main(){
+        vec2 d=v-.5;
+        vec2 u=.5+d*(1.-push)+vec2(0.,.0009)*(.4+noise(vec2(v.x*40.,2.))); // outwards, and dripping down
+        gl_FragColor=max(texture2D(paint,u)*.9945-.0012,0.);
+      }`],
+    spray: [`attribute vec4 dot_;attribute vec4 ink;varying vec4 c;void main(){c=ink;gl_Position=vec4(dot_.xy*2.-1.,0.,1.);gl_PointSize=dot_.z;}`,
+      `precision mediump float;varying vec4 c;void main(){float r=length(gl_PointCoord-.5)*2.;float a=c.a*smoothstep(1.,.35,r);gl_FragColor=vec4(c.rgb*a,a);}`],
+    scene: [QUAD, `${HEAD}uniform sampler2D paint,tag;uniform vec2 size,look;uniform float t,bass,mid,high,kick,flow;${NOISE}
+      float star(vec2 p,float r){p=abs(p)/r;return smoothstep(1.,0.,length(p))*min(1.,.05/(p.x*p.y*6.+.02))+smoothstep(.16,.0,length(p));}
+      vec3 glitter(vec2 p,float density,float cover){
+        vec3 sum=vec3(0.);
+        for(int k=0;k<3;k++){
+          float s=density*(1.+float(k)*.8);vec2 g=p*s+float(k)*17.3+look*(1.+float(k));vec2 id=floor(g),f=fract(g)-.5;
+          float h=hash(id),h2=hash(id+7.7);
+          float on=pow(max(0.,sin(t*(1.2+h*2.6)+h2*40.)),14.)*step(1.-cover,h2);
+          sum+=mix(vec3(1.),candy(h+t*.05),.55)*star(f-(vec2(h,h2)-.5)*.5,.22+.2*h)*on;
+        }
+        return sum;
+      }
+      void main(){
+        float wide=size.x/size.y;vec2 p=(v-.5)*vec2(wide,1.);
+        // Liquid chrome, kept dark so the paint pops
+        vec2 q=p*1.6+look*.25;
+        for(int i=0;i<4;i++){float f=float(i)+1.;q+=vec2(sin(q.y*1.7+flow*.31*f+f),cos(q.x*1.5-flow*.27*f))*.42/f;}
+        float band=.5+.5*sin(q.x*3.+q.y*4.+flow*.4);
+        vec3 c=mix(vec3(.05,.015,.11),candy(q.x*.12+q.y*.09+flow*.02)*.42,smoothstep(.35,1.,band));
+        c+=candy(q.y*.2+.3)*pow(band,14.)*(.16+.16*mid);
+        // Paint, with glitter mixed into it
+        vec4 s=texture2D(paint,v+look*.012);
+        c=c*(1.-s.a)+s.rgb;
+        c+=s.a*glitter(p,24.,.7+.3*high)*(.7+1.1*high);
+        // The tag: a stack of copies going back in depth, then a chrome face
+        float zoom=(1.5-.1*bass-.09*kick)*max(1.,1.15/wide*1.25);
+        vec2 sway=vec2(sin(flow*.5),cos(flow*.4))*.02+look*.12;
+        vec2 face=vec2(0.);float back=0.;
+        for(int i=12;i>=0;i--){
+          float z=float(i)/12.;
+          vec2 u=(p-vec2(0.,.05)-sway*(1.-z*2.2))*zoom*(1.+z*(.2+.16*bass));
+          u=vec2(u.x*.5,u.y)*vec2(1.,1.)+.5;
+          vec2 a=(u.x<0.||u.x>1.||u.y<0.||u.y>1.)?vec2(0.):texture2D(tag,u).rg;
+          if(i>0){float e=a.g;c=mix(c,candy(z*.7-t*.12)*(1.-z*.72),e*.92);}
+          else face=a;
+        }
+        c=mix(c,vec3(.07,.02,.13),face.g);
+        float shine=p.y*4.2+noise(p*3.+flow*.3)*1.4+sway.x*14.;
+        vec3 chrome=mix(vec3(.78,.86,1.),candy(shine*.3+.1),.52)*(.6+.5*smoothstep(-.2,.9,sin(shine*2.2)));
+        c=mix(c,chrome,face.r);
+        c+=face.r*glitter(p+3.,30.,.6+.4*high)*(.5+high*.9);
+        // Loose glitter in the air
+        c+=glitter(p*(1.-.05*bass)+9.,6.,.4+.35*high)*(.6+.6*high);
+        gl_FragColor=vec4(c,1.);
+      }`],
+    lens: [QUAD, `${HEAD}uniform sampler2D scene;uniform vec2 size;uniform float t,bass,kick,wild,glitch;${NOISE}
+      vec3 at(vec2 u){return texture2D(scene,1.-abs(1.-abs(u))).rgb;}
+      void main(){
+        float wide=size.x/size.y;vec2 d=(v-.5)*vec2(min(wide,1.6),1.);float r=dot(d,d);
+        vec2 u=.5+(v-.5)*(.9+(.17+.07*bass)*r);
+        // Glitch: rows and blocks slip sideways for a few frames at a time. Things move, they do not flash.
+        float tick=floor(t*(9.+5.*wild));
+        float row=floor(u.y*(10.+22.*hash(vec2(tick,3.))));
+        float slip=step(1.-glitch*(.32+.35*wild),hash(vec2(row,tick)))*(hash(vec2(tick,row))-.5)*(.1+.22*wild);
+        vec2 cell=floor(u*vec2(12.*wide,12.));
+        float chunk=step(1.-glitch*(.05+.1*wild),hash(cell+tick));
+        u.x+=slip;
+        if(chunk>.5){vec2 px=vec2(70.*wide,70.);u=(floor(u*px)+.5)/px+vec2(.03,-.02)*(hash(cell)-.5)*4.;}
+        // The VR part: red, green and blue bend by different amounts, more towards the edge
+        vec2 split=(v-.5)*(r*(.035+.05*bass+.05*wild*kick)+.0012)+vec2(slip*.12+glitch*.004,0.);
+        vec3 c=vec3(0.),w=vec3(0.);
+        for(int i=0;i<5;i++){
+          float k=float(i)/4.;vec3 m=vec3(max(0.,1.-k*2.),1.-abs(k*2.-1.),max(0.,k*2.-1.))+.04;
+          c+=at(u+split*(k*2.-1.))*m;w+=m;
+        }
+        c/=w;
+        c*=.94+.06*sin(v.y*size.y*1.6);
+        c*=1.-smoothstep(.22,.72,r)*.75;
+        c+=(hash(v*size+t)-.5)*.035;
+        gl_FragColor=vec4(c,1.);
+      }`],
+  };
+
+  function build([vs, fs]) {
+    const p = gl.createProgram();
+    [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].forEach(([type, src]) => {
+      const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      gl.attachShader(p, s);
+    });
+    gl.linkProgram(p);
+    const cache = {};
+    return { p, u: (n) => cache[n] ??= gl.getUniformLocation(p, n), a: (n) => gl.getAttribLocation(p, n) };
+  }
+  const P = Object.fromEntries(Object.entries(programs).map(([k, v]) => [k, build(v)]));
+  const quad = gl.createBuffer(), dots = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
+
+  function texture(w, h) {
+    const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+    if (w) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach((k) => gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE));
+    [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER].forEach((k) => gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR));
+    return t;
+  }
+  function target(w, h) {
+    const t = texture(w, h), f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    return { t, f, w, h };
+  }
+
+  let W = 0, H = 0, quality = 1, paint, spare, scene;
+  function fit() {
+    const k = Math.min(1.5, window.devicePixelRatio || 1) * quality;
+    const w = Math.max(2, Math.round(canvas.clientWidth * k)), h = Math.max(2, Math.round(canvas.clientHeight * k));
+    if (w === W && h === H) return;
+    W = canvas.width = w; H = canvas.height = h;
+    [paint, spare, scene].forEach((o) => { if (o) { gl.deleteTexture(o.t); gl.deleteFramebuffer(o.f); } });
+    paint = target(w, h); spare = target(w, h); scene = target(w, h);
+  }
+
+  // The tag is drawn in 2D: red is the face of the letters, green the fat outline with its drips
+  const tag = texture();
+  function write(word) {
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
+    const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 1024, 512);
+    const text = (word || '').toUpperCase(), font = (s) => `${s}px "Rubik Wet Paint", Impact, sans-serif`;
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    g.font = font(300);
+    const s = Math.min(300, 300 * 860 / Math.max(1, g.measureText(text).width)); g.font = font(s);
+    g.globalCompositeOperation = 'lighter';
+    g.strokeStyle = g.fillStyle = '#0f0'; g.lineWidth = s * .16;
+    g.strokeText(text, 512, 256); g.fillText(text, 512, 256);
+    g.fillStyle = '#f00'; g.fillText(text, 512, 256);
+    gl.bindTexture(gl.TEXTURE_2D, tag);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  }
+
+  // --- Spray cans ---
+  const INKS = [[1, .25, .6], [.72, 1, .22], [.2, .9, 1], [.66, .42, 1], [1, .85, .2], [1, 1, 1]];
+  let list = [], drips = [];
+  const dot = (x, y, r, c, a) => { if (list.length < 8 * 2400) list.push(x, y, r * H, 0, c[0], c[1], c[2], a); };
+  function puff(x, y, size, c, n) { // a cloud of paint: dense in the middle, specks outside
+    dot(x, y, size * .9, c, .16);
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * 6.283, r = size * Math.sqrt(-Math.log(1 - Math.random() * .98)) * .42;
+      dot(x + Math.cos(a) * r * H / W, y + Math.sin(a) * r, .003 + Math.random() * .007, c, .75);
+    }
+    if (Math.random() < .035) drips.push({ x: x + (Math.random() - .5) * size * .4, y, v: .1 + Math.random() * .16, left: .5 + Math.random(), c });
+  }
+  const cans = [0, 1, 2].map((i) => ({ i, a: i * 2.1, ink: i, x: .5, y: .5 }));
+  function splat() { // a throw-up on the beat
+    const x = .12 + Math.random() * .76, y = .2 + Math.random() * .65, c = INKS[Math.random() * INKS.length | 0];
+    const size = .06 + Math.random() * .09;
+    for (let i = 0; i < 7; i++) puff(x + (Math.random() - .5) * size * H / W, y + (Math.random() - .5) * size, size, c, 40);
+    for (let i = 0; i < 3; i++) drips.push({ x: x + (Math.random() - .5) * size * H / W, y, v: .12 + Math.random() * .2, left: .6 + Math.random() * .9, c });
+  }
+
+  // Doodles: each is one line, sprayed over a third of a second
+  const DOODLES = [
+    [[0, 1], [.24, .32], [.95, .31], [.38, -.12], [.59, -.81], [0, -.4], [-.59, -.81], [-.38, -.12], [-.95, .31], [-.24, .32], [0, 1]], // star
+    [[-.9, -.6], [-1, .6], [-.45, 0], [0, .85], [.45, 0], [1, .6], [.9, -.6], [-.9, -.6]], // crown
+    [[.25, 1], [-.5, -.05], [.05, -.05], [-.3, -1], [.55, .2], [0, .2], [.25, 1]], // lightning
+    [[0, -.9], [-.85, .05], [-.9, .5], [-.55, .8], [-.15, .7], [0, .35], [.15, .7], [.55, .8], [.9, .5], [.85, .05], [0, -.9]], // heart
+    [[-1, -.5], [-.3, .2], [.1, -.2], [.8, .55], [.25, .6], [.8, .55], [.85, 0]], // arrow
+  ];
+  let doodles = [];
+  function doodle() {
+    const size = .1 + Math.random() * .08, turn = (Math.random() - .5) * .7;
+    doodles.push({ line: DOODLES[Math.random() * DOODLES.length | 0], at: 0, size, turn, c: INKS[Math.random() * INKS.length | 0],
+      x: .14 + Math.random() * .72, y: Math.random() < .5 ? .2 + Math.random() * .12 : .72 + Math.random() * .12 });
+  }
+  function scribble(d, dt) {
+    const parts = d.line.length - 1, to = Math.min(parts, d.at + dt * parts * 3), cos = Math.cos(d.turn) * d.size, sin = Math.sin(d.turn) * d.size;
+    for (let k = d.at; k < to; k += .07) {
+      const i = Math.floor(k), f = k - i, [ax, ay] = d.line[i], [bx, by] = d.line[i + 1], x = ax + (bx - ax) * f, y = ay + (by - ay) * f;
+      const X = d.x + (x * cos - y * sin) * H / W, Y = d.y + x * sin + y * cos;
+      dot(X, Y, .022, d.c, .7); puff(X, Y, .022, d.c, 3);
+    }
+    d.at = to;
+    return to < parts;
+  }
+
+  let flow = 0, glitch = 0, slow = 0, look = [0, 0];
+  function use(prog, to, textures, numbers) {
+    gl.useProgram(prog.p);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.f : null); gl.viewport(0, 0, W, H);
+    textures.forEach(([name, t], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(prog.u(name), i); });
+    for (const k in numbers) { const n = numbers[k]; if (n.length) gl.uniform2f(prog.u(k), n[0], n[1]); else gl.uniform1f(prog.u(k), n); }
+    gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+    const a = prog.a('p'); if (a >= 0) { gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+  }
+
+  function draw(t, dt, sound, wild, aim) {
+    // If the device struggles, draw fewer pixels
+    slow = dt > .03 ? slow + 1 : Math.max(0, slow - .5);
+    if (slow > 30 && quality > .45) { quality *= .8; slow = 0; }
+    fit();
+    const { bass, mid, high, kick, beat, on } = sound, w = wild ? 1 : 0;
+    flow += dt * (.35 + bass * 1.1 + mid * .5);
+    look[0] += (aim[0] - look[0]) * .06; look[1] += (aim[1] - look[1]) * .06;
+    if (beat) { if (Math.random() < .55) doodle(); else splat(); if (Math.random() < .55 + w) glitch = 1; }
+    glitch = Math.max(on ? 0 : .12, glitch * (1 - dt * (wild ? 2.4 : 4.5)));
+    cans.forEach((c) => {
+      const speed = .5 + mid * 1.7; c.a += dt * speed;
+      const x = .5 + .44 * Math.sin(c.a * (.9 + c.i * .23) + c.i * 2), y = .54 + .36 * Math.sin(c.a * (1.27 - c.i * .17) + c.i);
+      if (beat && Math.random() < .3) c.ink = Math.random() * INKS.length | 0;
+      const push = on ? mid : .22, steps = 4;
+      for (let k = 1; k <= steps; k++) if (push > .2) puff(c.x + (x - c.x) * k / steps, c.y + (y - c.y) * k / steps, .03 + push * .05, INKS[c.ink], 9);
+      c.x = x; c.y = y;
+    });
+    doodles = doodles.filter((d) => scribble(d, dt));
+    drips = drips.filter((d) => (d.left -= dt) > 0);
+    drips.forEach((d) => { for (let k = 0; k < 3; k++) { d.y -= d.v * dt / 3; dot(d.x, d.y, .006 + .004 * d.left, d.c, .85); } });
+
+    gl.disable(gl.BLEND);
+    use(P.fade, spare, [['paint', paint.t]], { t, push: .0015 + .009 * bass });
+    [paint, spare] = [spare, paint];
+    if (list.length) {
+      gl.useProgram(P.spray.p); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.bindBuffer(gl.ARRAY_BUFFER, dots); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(list), gl.DYNAMIC_DRAW);
+      const a = P.spray.a('dot_'), b = P.spray.a('ink');
+      gl.enableVertexAttribArray(a); gl.enableVertexAttribArray(b);
+      gl.vertexAttribPointer(a, 4, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(b, 4, gl.FLOAT, false, 32, 16);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, paint.f); gl.drawArrays(gl.POINTS, 0, list.length / 8);
+      gl.disableVertexAttribArray(a); gl.disableVertexAttribArray(b); gl.disable(gl.BLEND);
+      list = [];
+    }
+    use(P.scene, scene, [['paint', paint.t], ['tag', tag]], { size: [W, H], look, t, bass, mid, high, kick, flow });
+    use(P.lens, null, [['scene', scene.t]], { size: [W, H], t, bass, kick, wild: w, glitch });
+  }
+
+  return { draw, write, spray(x, y) { puff(x, y, .06, INKS[(performance.now() / 900 | 0) % INKS.length], 22); } };
+};

@@ -1,0 +1,63 @@
+// Buttons, pointer and the frame loop.
+(() => {
+  const $ = (s) => document.querySelector(s), stage = $('#stage'), beat = $('#beat'), mic = $('#mic');
+  const say = (text) => { $('#note').textContent = text; clearTimeout(say.t); say.t = setTimeout(() => { $('#note').textContent = ''; }, 5000); };
+  const show = Visuals(stage);
+  if (!show) return say('This browser can’t draw WebGL, so there’s nothing to see here. Sorry!');
+
+  const write = () => show.write($('#tag').value);
+  write();
+  document.fonts.load('100px "Rubik Wet Paint"').then(write, () => {});
+  $('#tag').addEventListener('input', write);
+  $('#panel').addEventListener('submit', (e) => { e.preventDefault(); $('#tag').blur(); });
+
+  function refresh() {
+    beat.setAttribute('aria-pressed', Sound.source === 'beat');
+    beat.textContent = Sound.source === 'none' ? 'Play the beat' : Sound.source === 'beat' ? 'Stop the beat' : 'Stop';
+    mic.setAttribute('aria-pressed', Sound.source === 'mic');
+    if (parent !== window) parent.postMessage({ app: 'glitter-glitch', source: Sound.source }, '*');
+    run();
+  }
+  const attempt = async (f, sorry) => { try { await f(); } catch (e) { Sound.stop(); say(sorry); } refresh(); };
+  beat.addEventListener('click', () => attempt(async () => { if (Sound.source === 'none') await Sound.beat(); else Sound.stop(); }, 'The beat couldn’t start. Try once more.'));
+  mic.addEventListener('click', () => attempt(async () => { if (Sound.source === 'mic') Sound.stop(); else await Sound.mic(); }, 'The microphone is off. Allow it in your browser to use it.'));
+  $('#song').addEventListener('change', (e) => {
+    const file = e.target.files[0]; e.target.value = '';
+    if (file) attempt(() => Sound.song(file, () => { Sound.stop(); refresh(); }), 'That file wouldn’t play. Try an MP3, M4A or WAV.');
+  });
+  $('#wild').addEventListener('click', (e) => { wild = e.target.getAttribute('aria-pressed') !== 'true'; e.target.setAttribute('aria-pressed', wild); run(); });
+  if (document.fullscreenEnabled) $('#full').addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}));
+  else $('#full').remove();
+
+  // Drag to spray; moving the pointer also shifts the layers, which gives the depth
+  let aim = [0, 0], wild = false, down = false, px = 0, py = 0;
+  const spot = (e) => [e.clientX / innerWidth, 1 - e.clientY / innerHeight];
+  stage.addEventListener('pointerdown', (e) => { down = true; stage.setPointerCapture(e.pointerId); [px, py] = spot(e); show.spray(px, py); document.body.classList.add('sprayed'); run(); });
+  stage.addEventListener('pointermove', (e) => {
+    const [x, y] = spot(e); aim = [x - .5, y - .5];
+    if (down) { const n = Math.min(12, 1 + Math.hypot(x - px, y - py) / .012 | 0); for (let i = 1; i <= n; i++) show.spray(px + (x - px) * i / n, py + (y - py) * i / n); }
+    [px, py] = [x, y];
+  });
+  ['pointerup', 'pointercancel'].forEach((k) => stage.addEventListener(k, () => { down = false; }));
+
+  // A page that embeds this one can send its own music levels: { app, bass, mid, high }, each 0 to 1.
+  // { app, stop: true } stops the sound playing in here.
+  addEventListener('message', (e) => {
+    const d = e.data; if (!d || d.app !== 'glitter-glitch') return;
+    if (d.stop && Sound.source !== 'none') { Sound.stop(); refresh(); }
+    if (![d.bass, d.mid, d.high].every((n) => n >= 0 && n <= 1)) return;
+    Sound.levels({ bass: d.bass, mid: d.mid, high: d.high }, performance.now()); run();
+  });
+
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; // then nothing moves until someone asks for it
+  let going = false, last = 0, t = 0;
+  function frame(now) {
+    const real = Math.max(0, (now - last) / 1000), dt = Math.min(.05, real); last = now; t += dt;
+    show.draw(t, dt, Sound.read(now), wild, aim);
+    requestAnimationFrame(frame);
+  }
+  function run() { if (!going) { going = true; last = performance.now(); requestAnimationFrame(frame); } }
+  if (calm) show.draw(0, .016, Sound.read(0), false, aim); else run();
+  stage.addEventListener('webglcontextlost', () => location.reload());
+  document.addEventListener('visibilitychange', () => { if (document.hidden && Sound.source !== 'none') { Sound.stop(); refresh(); } });
+})();

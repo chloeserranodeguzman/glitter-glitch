@@ -1,0 +1,39 @@
+# Glitter Glitch
+
+A music visualizer that sprays graffiti, throws glitter and glitches like it's 2001, all seen through a VR-style lens that splits the colours at the edges.
+
+![Chrome bubble letters that say LOUD, with dripping spray paint, crowns, stars and glitter around them](preview.jpg)
+
+## Play with it
+
+- **Play the beat** starts a two-step loop that is synthesized live in your browser. There are no audio files here.
+- **Your song** plays a file from your device. **Microphone** listens to the room. Nothing is uploaded or recorded.
+- **Tag** changes the lettering.
+- **Drag** anywhere to spray.
+- **Wild mode** turns the glitches up. It's off by default because it may bother people who are sensitive to flashing.
+
+## How it works
+
+| File | What it does |
+| --- | --- |
+| `audio.js` | Synthesizes the beat, and turns any sound into bass, mid, high and kick |
+| `visuals.js` | WebGL. One pass remembers the paint and lets it drip, one draws the chrome, tag and glitter, one glitches the picture and bends it through the lens |
+| `app.js` | Buttons, pointer and the frame loop |
+
+There is no framework and no build step. Run `npx http-server` in this folder, or put it on any static host.
+
+Phones and older laptops get fewer pixels when they fall behind, so it keeps moving smoothly. If your device asks for reduced motion, nothing moves until you press something.
+
+## Use it with your own music
+
+Put it in an iframe and send it levels from 0 to 1 while your music plays:
+
+```html
+<iframe id="viz" src="…" allow="autoplay; microphone; fullscreen"></iframe>
+```
+
+```js
+viz.contentWindow.postMessage({ app: 'glitter-glitch', bass: .8, mid: .4, high: .2 }, '*');
+```
+
+It sends back `{ app: 'glitter-glitch', source }` when someone starts or stops its own sound, so you can pause yours. Send `{ app: 'glitter-glitch', stop: true }` to stop the sound in here.
