@@ -1,16 +1,18 @@
 # Glitter Glitch
 
-A music visualizer that sprays graffiti, throws glitter and glitches like it's 2001, all seen through a VR-style lens that splits the colours at the edges.
+A music visualizer that sprays graffiti and throws glitter over weird clips from Off the Air, all seen through a glitchy VR-style lens that splits the colours at the edges.
+
+**[Play with it here](https://chloeserranodeguzman.github.io/glitter-glitch/)**
 
 ![A hand-sprayed pink and yellow tag that says Chloe de Gucci, with a crown, drips and glitter](preview.jpg)
 
-## Play with it
+## What you can do
 
 - **Play the beat** starts a two-step loop that is synthesized live in your browser. There are no audio files here.
 - **Your song** plays a file from your device. **Microphone** listens to the room. Nothing is uploaded or recorded.
-- **Tag** changes the lettering.
-- **Drag** anywhere to spray.
-- **Video** plays episodes of [Off the Air](https://www.youtube.com/@adultswim) behind the graffiti, muted, in YouTube's own player. **Next clip** changes the episode.
+- **Tag** changes the lettering. It's sprayed by hand each time: every letter gets its own tilt, then come the crown, the underline and the drips.
+- **Drag** to spray thick glitter paint over everything. The colour shifts as you move. Click once for a big splat.
+- **Video** plays episodes of [Off the Air](https://www.youtube.com/@adultswim) behind the graffiti, muted, in YouTube's own player. **Next clip** changes the episode. While a video plays, the wall and the tag go see-through so you can watch it.
 - **Wild mode** turns the glitches up. It's off by default because it may bother people who are sensitive to flashing.
 
 ## How it works
@@ -19,14 +21,14 @@ A music visualizer that sprays graffiti, throws glitter and glitches like it's 2
 | --- | --- |
 | `audio.js` | Synthesizes the beat, and turns any sound into bass, mid, high and kick |
 | `visuals.js` | WebGL. One pass remembers the paint and lets it drip, one draws the wall, tag and glitter, one glitches the picture and bends it through the lens |
-| `clips.js` | The YouTube player behind the see-through canvas |
+| `clips.js` | The list of episodes, and the YouTube player that sits behind the see-through canvas |
 | `app.js` | Buttons, pointer and the frame loop |
 
 The lettering is [Sedgwick Ave Display](https://fonts.google.com/specimen/Sedgwick+Ave+Display), a free font based on graffiti handstyles.
 
 There is no framework and no build step. Run `npx http-server` in this folder, or put it on any static host.
 
-Phones and older laptops get fewer pixels when they fall behind, so it keeps moving smoothly. If your device asks for reduced motion, nothing moves until you press something.
+In a small window only the main buttons show, so there's room for the picture. Phones and older laptops get fewer pixels when they fall behind, so it keeps moving smoothly. If your device asks for reduced motion, no video loads and nothing moves until you press something.
 
 ## Use it with your own music
 
