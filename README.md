@@ -24,7 +24,7 @@ A music visualizer that sprays graffiti and throws glitter over weird clips from
 | `clips.js` | The list of episodes, and the YouTube player that sits behind the see-through canvas |
 | `app.js` | Buttons, pointer and the frame loop |
 
-The lettering is [Sedgwick Ave Display](https://fonts.google.com/specimen/Sedgwick+Ave+Display), a free font based on graffiti handstyles.
+The lettering is [Chronic](https://www.fontspace.com/chronic-font-f42019) by Johan Waldenström of [11-D](http://www.11-D.net), who lets anyone share it but not sell it. The designer's note is in `fonts/chronic-readme.txt`. Letters it doesn't have, such as é, come from [Sedgwick Ave Display](https://fonts.google.com/specimen/Sedgwick+Ave+Display).
 
 There is no framework and no build step. Run `npx http-server` in this folder, or put it on any static host.
 

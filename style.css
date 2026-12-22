@@ -1,3 +1,4 @@
+@font-face{font-family:Chronic;src:url(fonts/chronic.ttf)}
 :root{color-scheme:dark;--ink:#12061f;--pink:#ff4f9a;--lime:#b6ff3c;--ice:#d9f3ff}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(--ink);font:800 14px/1.2 Archivo,Helvetica,Arial,sans-serif;font-stretch:112%}

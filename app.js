@@ -7,7 +7,7 @@
 
   const write = () => show.write($('#tag').value);
   write();
-  document.fonts.load('100px "Sedgwick Ave Display"').then(write, () => {});
+  ['Chronic', '"Sedgwick Ave Display"'].forEach((f) => document.fonts.load(`100px ${f}`).then(write, () => {}));
   $('#tag').addEventListener('input', write);
   $('#panel').addEventListener('submit', (e) => { e.preventDefault(); $('#tag').blur(); });
 

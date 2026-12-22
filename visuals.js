@@ -52,7 +52,7 @@ const Visuals = (canvas) => {
         c=c*(1.-s.a)+s.rgb;solid=solid*(1.-s.a)+s.a;
         c+=s.a*glitter(p,24.,.7+.3*high)*(.7+1.1*high);
         // The tag: the same hand three times in other colours, further back each time, then the fresh coat on top
-        float zoom=(1.42-.1*bass-.09*kick)*max(1.,1.15/wide*1.42);
+        float zoom=(1.42-.1*bass-.09*kick)*max(1.,1.42/wide);
         vec2 sway=vec2(sin(flow*.5),cos(flow*.4))*.02+look*.12;
         float rough=noise(v*size*.16),patchy=noise(p*9.+4.);
         for(int i=3;i>=0;i--){
@@ -152,27 +152,27 @@ const Visuals = (canvas) => {
 
   // The tag is written by hand in 2D: red is the paint, green the mist of overspray around it.
   // Every letter gets its own size, tilt and height, then come the crown, the underline and the runs.
-  const tag = texture(), FONT = (s) => `${s}px "Sedgwick Ave Display", "Permanent Marker", cursive`;
+  const tag = texture(), FONT = (s) => `${s}px Chronic, "Sedgwick Ave Display", cursive`;
   function write(word) {
     const TW = 2048, TH = 1024, c = document.createElement('canvas'); c.width = TW; c.height = TH;
     const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, TW, TH);
     let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, off = (n) => (rnd() - .5) * 2 * n;
-    // This hand mixes capitals and small letters, but a small L reads as an I
-    const words = (word || '').toLowerCase().split(/\s+/).filter(Boolean).map((w) => (w[0].toUpperCase() + w.slice(1)).replace(/l/g, 'L'));
+    // Chronic keeps its letters on the small keys. Anything it lacks, such as é, comes from Sedgwick Ave Display.
+    const words = (word || '').toLowerCase().split(/\s+/).filter(Boolean);
     g.textBaseline = 'alphabetic'; g.lineJoin = g.lineCap = 'round';
     // Try every way to break the words into up to three lines and keep the one with the biggest letters
     g.font = FONT(100);
     let lines = [], s = 0;
     for (let cuts = 0; cuts < 2 ** Math.max(0, words.length - 1); cuts++) {
       const rows = words.reduce((r, w, i) => { if (i && !(cuts >> (i - 1) & 1)) r[r.length - 1] += ` ${w}`; else r.push(w); return r; }, []);
-      const fits = Math.min(520, 143000 / Math.max(1, ...rows.map((r) => g.measureText(r).width)), 880 / rows.length);
-      if (rows.length < 4 && fits > s) { s = fits; lines = rows; }
+      const fits = Math.min(520, 152000 / Math.max(1, ...rows.map((r) => g.measureText(r).width)), 1000 / rows.length);
+      if (rows.length < 4 && fits > s * (rows.length > 2 ? 1.5 : 1)) { s = fits; lines = rows; } // three lines only when it helps a lot
     }
     const strokes = [], runs = []; // everything is kept as a list so it can be drawn once as mist and once as paint
     lines.forEach((line, n) => {
       g.font = FONT(s);
       let x = TW / 2 - g.measureText(line).width / 2 + (n - (lines.length - 1) / 2) * s * .12;
-      const base = TH / 2 + s * .27 + (n - (lines.length - 1) / 2) * s * .93;
+      const base = TH / 2 + s * .27 + (n - (lines.length - 1) / 2) * s * .8;
       [...line].forEach((ch) => {
         const w = g.measureText(ch).width, size = s * (1.04 + off(.13)), y = base + off(s * .05), turn = off(.09);
         if (ch !== ' ') {
@@ -184,9 +184,9 @@ const Visuals = (canvas) => {
       });
     });
     if (lines.length) {
-      const wide = Math.max(...lines.map((l) => g.measureText(l).width)), left = TW / 2 - wide / 2, top = TH / 2 - s * (.4 + .46 * (lines.length - 1)), low = TH / 2 + s * (.42 + .46 * (lines.length - 1));
+      const wide = Math.max(...lines.map((l) => g.measureText(l).width)), left = TW / 2 - wide / 2, top = TH / 2 - s * (.44 + .4 * (lines.length - 1)), low = TH / 2 + s * (.4 + .4 * (lines.length - 1));
       const path = (pts, lw) => strokes.push(() => { g.lineWidth = lw; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); });
-      const k = s * .2, cx = left + s * .1, cy = top + s * .1; // a crown, crooked, on the first letter
+      const k = s * .2, cx = left - s * .06, cy = top + s * .1; // a crown, crooked, on the first letter
       path([[-.9, .5], [-1.1, -.6], [-.4, .05], [.05, -.95], [.4, 0], [1.1, -.7], [.85, .45], [-.95, .55]].map(([x, y]) => [cx + (x * .97 + y * .2) * k, cy + (y * .97 - x * .2) * k]), s * .04);
       strokes.push(() => { g.lineWidth = s * .05; g.beginPath(); g.moveTo(left + wide * .12, low + s * .02); g.quadraticCurveTo(left + wide * .6, low - s * .1, left + wide * 1.02, low - s * .06); g.quadraticCurveTo(left + wide * .6, low + s * .02, left + wide * .34, low + s * .12); g.stroke(); });
     }
