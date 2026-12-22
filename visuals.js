@@ -25,7 +25,7 @@ const Visuals = (canvas) => {
       }`],
     spray: [`attribute vec4 dot_;attribute vec4 ink;varying vec4 c;void main(){c=ink;gl_Position=vec4(dot_.xy*2.-1.,0.,1.);gl_PointSize=dot_.z;}`,
       `precision mediump float;varying vec4 c;void main(){float r=length(gl_PointCoord-.5)*2.;float a=c.a*smoothstep(1.,.35,r);gl_FragColor=vec4(c.rgb*a,a);}`],
-    scene: [QUAD, `${HEAD}uniform sampler2D paint,tag,mine;uniform vec2 size,look,hand;uniform float t,bass,mid,high,kick,flow,force,clear;${NOISE}
+    scene: [QUAD, `${HEAD}uniform sampler2D paint,tag,mine;uniform vec2 size,look,hand;uniform float t,bass,mid,high,kick,flow,force,clear,sparkle;${NOISE}
       float star(vec2 p,float r){p=abs(p)/r;return smoothstep(1.,0.,length(p))*min(1.,.05/(p.x*p.y*6.+.02))+smoothstep(.16,.0,length(p));}
       vec3 glitter(vec2 p,float density,float cover){
         vec3 sum=vec3(0.);
@@ -35,7 +35,7 @@ const Visuals = (canvas) => {
           float on=pow(max(0.,sin(t*(1.2+h*2.6)+h2*40.)),14.)*step(1.-cover,h2);
           sum+=mix(vec3(1.),candy(h+t*.05),.55)*star(f-(vec2(h,h2)-.5)*.5,.22+.2*h)*on;
         }
-        return sum;
+        return sum*sparkle;
       }
       void main(){
         float wide=size.x/size.y;vec2 p=(v-.5)*vec2(wide,1.);
@@ -80,7 +80,7 @@ const Visuals = (canvas) => {
         c+=glitter(p*(1.-.05*bass)+9.,6.,.4+.35*high)*(.6+.6*high);
         gl_FragColor=vec4(c,solid);
       }`],
-    lens: [QUAD, `${HEAD}uniform sampler2D scene;uniform vec2 size,hand;uniform float t,bass,kick,wild,glitch,force;${NOISE}
+    lens: [QUAD, `${HEAD}uniform sampler2D scene;uniform vec2 size,hand;uniform float t,bass,glitch,force;${NOISE}
       vec4 at(vec2 u){return texture2D(scene,1.-abs(1.-abs(u)));}
       void main(){
         float wide=size.x/size.y;vec2 d=(v-.5)*vec2(min(wide,1.6),1.);float r=dot(d,d);
@@ -89,15 +89,15 @@ const Visuals = (canvas) => {
         vec2 near=(v-hand)*vec2(wide,1.);float bubble=exp(-dot(near,near)*26.)*force;
         u-=(v-hand)*bubble*.32;
         // Glitch: rows and blocks slip sideways for a few frames at a time. Things move, they do not flash.
-        float tick=floor(t*(9.+5.*wild));
+        float tick=floor(t*9.);
         float row=floor(u.y*(10.+22.*hash(vec2(tick,3.))));
-        float slip=step(1.-glitch*(.32+.35*wild),hash(vec2(row,tick)))*(hash(vec2(tick,row))-.5)*(.1+.22*wild);
+        float slip=step(1.-glitch*.32,hash(vec2(row,tick)))*(hash(vec2(tick,row))-.5)*.1;
         vec2 cell=floor(u*vec2(12.*wide,12.));
-        float chunk=step(1.-glitch*(.05+.1*wild),hash(cell+tick));
+        float chunk=step(1.-glitch*.05,hash(cell+tick));
         u.x+=slip;
         if(chunk>.5){vec2 px=vec2(70.*wide,70.);u=(floor(u*px)+.5)/px+vec2(.03,-.02)*(hash(cell)-.5)*4.;}
         // The VR part: red, green and blue bend by different amounts, more towards the edge
-        vec2 split=(v-.5)*(r*(.035+.05*bass+.05*wild*kick)+.0012)+vec2(slip*.12+glitch*.004,0.)+(v-hand)*bubble*.16;
+        vec2 split=(v-.5)*(r*(.035+.05*bass)+.0012)+vec2(slip*.12+glitch*.004,0.)+(v-hand)*bubble*.16;
         vec3 c=vec3(0.),w=vec3(0.);float solid=0.;
         for(int i=0;i<5;i++){
           float k=float(i)/4.;vec3 m=vec3(max(0.,1.-k*2.),1.-abs(k*2.-1.),max(0.,k*2.-1.))+.04;
@@ -254,7 +254,7 @@ const Visuals = (canvas) => {
     return to < parts;
   }
 
-  let clear = 0, open = false, flow = 0, glitch = 0, slow = 0, look = [0, 0];
+  let sparkle = 1, clear = 0, open = false, flow = 0, glitch = 0, slow = 0, look = [0, 0];
   function use(prog, to, textures, numbers) {
     gl.useProgram(prog.p);
     gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.f : null); gl.viewport(0, 0, W, H);
@@ -273,17 +273,18 @@ const Visuals = (canvas) => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, to.f); gl.drawArrays(gl.POINTS, 0, data.length / 8);
     gl.disableVertexAttribArray(a); gl.disableVertexAttribArray(b); gl.disable(gl.BLEND);
   }
-  function draw(t, dt, sound, wild, aim) {
+  function draw(t, dt, sound, mode, aim) { // mode: { glitch, glitter }, each true or false
     // If the device struggles, draw fewer pixels
     slow = dt > .03 ? slow + 1 : Math.max(0, slow - .5);
     if (slow > 30 && quality > .45) { quality *= .8; slow = 0; }
     fit();
-    const { bass, mid, high, kick, beat, on } = sound, w = wild ? 1 : 0;
+    const { bass, mid, high, kick, beat, on } = sound;
     clear = Math.min(1, Math.max(0, clear + (open ? dt : -dt) * .8));
     flow += dt * (.35 + bass * 1.1 + mid * .5);
     look[0] += (aim[0] - look[0]) * .06; look[1] += (aim[1] - look[1]) * .06;
-    if (beat) { if (Math.random() < .55) doodle(); else splat(); if (Math.random() < .55 + w) glitch = 1; }
-    glitch = Math.max(on ? 0 : .12, glitch * (1 - dt * (wild ? 2.4 : 4.5)));
+    if (beat) { if (Math.random() < .55) doodle(); else splat(); if (Math.random() < .55) glitch = 1; }
+    glitch = mode.glitch ? Math.max(on ? 0 : .12, glitch * (1 - dt * 4.5)) : 0;
+    sparkle += ((mode.glitter ? 1 : 0) - sparkle) * Math.min(1, dt * 6);
     cans.forEach((c) => {
       const speed = .5 + mid * 1.7; c.a += dt * speed;
       const x = .5 + .44 * Math.sin(c.a * (.9 + c.i * .23) + c.i * 2), y = .54 + .36 * Math.sin(c.a * (1.27 - c.i * .17) + c.i);
@@ -306,8 +307,8 @@ const Visuals = (canvas) => {
     paint = layer(paint, list, .0015 + .009 * bass, .9945); list = [];
     mine = layer(mine, own, 0, .9988); own = [];
     force += ((hold ? 1 : 0) - force) * (hold ? .25 : .06);
-    use(P.scene, scene, [['paint', paint.t], ['tag', tag], ['mine', mine.t]], { size: [W, H], look, hand, force, t, bass, mid, high, kick, flow, clear: clear * clear * (3 - 2 * clear) });
-    use(P.lens, null, [['scene', scene.t]], { size: [W, H], hand, force, t, bass, kick, wild: w, glitch });
+    use(P.scene, scene, [['paint', paint.t], ['tag', tag], ['mine', mine.t]], { size: [W, H], look, hand, force, t, bass, mid, high, kick, flow, clear: clear * clear * (3 - 2 * clear), sparkle });
+    use(P.lens, null, [['scene', scene.t]], { size: [W, H], hand, force, t, bass, glitch });
   }
 
   // --- The visitor's can ---

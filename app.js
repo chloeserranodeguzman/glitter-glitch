@@ -25,12 +25,13 @@
     const file = e.target.files[0]; e.target.value = '';
     if (file) attempt(() => Sound.song(file, () => { Sound.stop(); refresh(); }), 'That file wouldn’t play. Try an MP3, M4A or WAV.');
   });
-  $('#wild').addEventListener('click', (e) => { wild = e.target.getAttribute('aria-pressed') !== 'true'; e.target.setAttribute('aria-pressed', wild); run(); });
+  const mode = { glitch: true, glitter: true };
+  Object.keys(mode).forEach((k) => $(`#${k}`).addEventListener('click', (e) => { mode[k] = !mode[k]; e.target.setAttribute('aria-pressed', mode[k]); run(); }));
   if (document.fullscreenEnabled) $('#full').addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}));
   else $('#full').remove();
 
   // Drag to spray; moving the pointer also shifts the layers, which gives the depth
-  let aim = [0, 0], wild = false, down = false, px = 0, py = 0;
+  let aim = [0, 0], down = false, px = 0, py = 0;
   const spot = (e) => [e.clientX / innerWidth, 1 - e.clientY / innerHeight];
   stage.addEventListener('pointerdown', (e) => { down = true; stage.setPointerCapture(e.pointerId); [px, py] = spot(e); show.down(px, py); document.body.classList.add('sprayed'); run(); });
   stage.addEventListener('pointermove', (e) => {
@@ -54,12 +55,12 @@
   function frame(now) {
     const real = Math.max(0, (now - last) / 1000), dt = Math.min(.05, real); last = now; t += dt;
     const sound = Sound.read(now);
-    show.draw(t, dt, sound, wild, aim);
+    show.draw(t, dt, sound, mode, aim);
     $('#clip').style.setProperty('--pump', (1.02 + .05 * sound.bass + .04 * sound.kick).toFixed(3));
     requestAnimationFrame(frame);
   }
   function run() { if (!going) { going = true; last = performance.now(); requestAnimationFrame(frame); } }
-  if (calm) show.draw(0, .016, Sound.read(0), false, aim); else run();
+  if (calm) show.draw(0, .016, Sound.read(0), mode, aim); else run();
   Clips((on) => { show.open(on); run(); });
   stage.addEventListener('webglcontextlost', () => location.reload());
   document.addEventListener('visibilitychange', () => { if (document.hidden && Sound.source !== 'none') { Sound.stop(); refresh(); } });

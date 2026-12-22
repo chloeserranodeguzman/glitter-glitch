@@ -13,7 +13,7 @@ A music visualizer that sprays graffiti and throws glitter over weird clips from
 - **Tag** changes the lettering. It's sprayed by hand each time: every letter gets its own tilt, then come the crown, the underline and the drips.
 - **Drag** to spray thick glitter paint over everything. The colour shifts as you move. Click once for a big splat.
 - **Video** plays episodes of [Off the Air](https://www.youtube.com/@adultswim) behind the graffiti, muted, in YouTube's own player. **Next clip** changes the episode. While a video plays, the wall and the tag go see-through so you can watch it.
-- **Wild mode** turns the glitches up. It's off by default because it may bother people who are sensitive to flashing.
+- **Glitch** and **Glitter** switch those effects on and off, separately.
 
 ## How it works
 
