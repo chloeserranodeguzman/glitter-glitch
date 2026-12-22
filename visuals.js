@@ -1,9 +1,9 @@
 // Three WebGL passes per frame:
 //   1. paint  a canvas that remembers: spray dots land on it, drift outwards and fade
-//   2. scene  liquid chrome, the paint, the 3D tag and the glitter
+//   2. scene  liquid chrome (or a see-through wall when a video plays behind the canvas), the paint, the 3D tag and the glitter
 //   3. lens   glitch blocks, then a VR-style lens that bends the edges and splits the colours
 const Visuals = (canvas) => {
-  const gl = canvas.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'high-performance' });
+  const gl = canvas.getContext('webgl', { alpha: true, antialias: false, powerPreference: 'high-performance' });
   if (!gl) return null;
 
   const NOISE = `
@@ -25,7 +25,7 @@ const Visuals = (canvas) => {
       }`],
     spray: [`attribute vec4 dot_;attribute vec4 ink;varying vec4 c;void main(){c=ink;gl_Position=vec4(dot_.xy*2.-1.,0.,1.);gl_PointSize=dot_.z;}`,
       `precision mediump float;varying vec4 c;void main(){float r=length(gl_PointCoord-.5)*2.;float a=c.a*smoothstep(1.,.35,r);gl_FragColor=vec4(c.rgb*a,a);}`],
-    scene: [QUAD, `${HEAD}uniform sampler2D paint,tag,mine;uniform vec2 size,look,hand;uniform float t,bass,mid,high,kick,flow,force;${NOISE}
+    scene: [QUAD, `${HEAD}uniform sampler2D paint,tag,mine;uniform vec2 size,look,hand;uniform float t,bass,mid,high,kick,flow,force,clear;${NOISE}
       float star(vec2 p,float r){p=abs(p)/r;return smoothstep(1.,0.,length(p))*min(1.,.05/(p.x*p.y*6.+.02))+smoothstep(.16,.0,length(p));}
       vec3 glitter(vec2 p,float density,float cover){
         vec3 sum=vec3(0.);
@@ -45,39 +45,40 @@ const Visuals = (canvas) => {
         float band=.5+.5*sin(q.x*3.+q.y*4.+flow*.4);
         vec3 c=mix(vec3(.05,.015,.11),candy(q.x*.12+q.y*.09+flow*.02)*.42,smoothstep(.35,1.,band));
         c+=candy(q.y*.2+.3)*pow(band,14.)*(.16+.16*mid);
+        // With a video behind, most of the wall goes see-through. solid is how much of the video is covered here.
+        float solid=1.-.86*clear;c*=solid;
         // Paint, with glitter mixed into it
-        vec4 s=texture2D(paint,v+look*.012);
-        c=c*(1.-s.a)+s.rgb;
+        vec4 s=texture2D(paint,v+look*.012)*(1.-.35*clear);
+        c=c*(1.-s.a)+s.rgb;solid=solid*(1.-s.a)+s.a;
         c+=s.a*glitter(p,24.,.7+.3*high)*(.7+1.1*high);
-        // The tag: a stack of copies going back in depth, then a chrome face
-        float zoom=(1.5-.1*bass-.09*kick)*max(1.,1.15/wide*1.25);
+        // The tag: the same hand three times in other colours, further back each time, then the fresh coat on top
+        float zoom=(1.42-.1*bass-.09*kick)*max(1.,1.15/wide*1.42);
         vec2 sway=vec2(sin(flow*.5),cos(flow*.4))*.02+look*.12;
-        vec2 face=vec2(0.);float back=0.;
-        for(int i=12;i>=0;i--){
-          float z=float(i)/12.;
-          vec2 u=(p-vec2(0.,.05)-sway*(1.-z*2.2))*zoom*(1.+z*(.2+.16*bass));
-          u=vec2(u.x*.5,u.y)*vec2(1.,1.)+.5;
+        float rough=noise(v*size*.16),patchy=noise(p*9.+4.);
+        for(int i=3;i>=0;i--){
+          float z=float(i)/3.;
+          vec2 u=(p-vec2(0.,.05)-sway*(1.-z*2.2)-vec2(.022,-.026)*z)*zoom*(1.+z*(.05+.2*bass));
+          u=vec2(u.x*.5,u.y)+.5;
           vec2 a=(u.x<0.||u.x>1.||u.y<0.||u.y>1.)?vec2(0.):texture2D(tag,u).rg;
-          if(i>0){float e=a.g;c=mix(c,candy(z*.7-t*.12)*(1.-z*.72),e*.92);}
-          else face=a;
+          float on=smoothstep(.22,.62,a.r-(rough-.5)*.34); // rough edges, like a cap spitting on a wall
+          if(i==0){float mist=min(1.,a.g*1.1)*.72;c=mix(c,vec3(.03,.0,.07),mist);solid=mix(solid,1.,mist);}
+          vec3 ink=i==0?mix(vec3(1.,.12,.52),vec3(1.,.93,.2),smoothstep(-.28,.3,-p.y+p.x*.25+(patchy-.5)*.3)):candy(z*.62+.32);
+          on*=i==0?.86+.14*patchy:.8-.35*z;
+          c=mix(c,ink*(.84+.26*rough),on);solid=mix(solid,1.,on);
+          if(i==0)c+=on*glitter(p+3.,30.,.5+.4*high)*(.35+high*.8);
         }
-        c=mix(c,vec3(.07,.02,.13),face.g);
-        float shine=p.y*4.2+noise(p*3.+flow*.3)*1.4+sway.x*14.;
-        vec3 chrome=mix(vec3(.78,.86,1.),candy(shine*.3+.1),.52)*(.6+.5*smoothstep(-.2,.9,sin(shine*2.2)));
-        c=mix(c,chrome,face.r);
-        c+=face.r*glitter(p+3.,30.,.6+.4*high)*(.5+high*.9);
         // Whatever the visitor sprayed goes over everything, thick with glitter
         vec4 m=texture2D(mine,v);
-        c=c*(1.-m.a)+m.rgb*(.88+.24*noise(v*size*.09));
+        c=c*(1.-m.a)+m.rgb*(.88+.24*noise(v*size*.09));solid=solid*(1.-m.a)+m.a;
         c+=m.a*glitter(p+5.,22.,.95)*1.5;
         vec2 near=(v-hand)*vec2(wide,1.);
         c+=glitter(p+t*.12,11.,1.)*exp(-dot(near,near)*22.)*force*2.2;
         // Loose glitter in the air
         c+=glitter(p*(1.-.05*bass)+9.,6.,.4+.35*high)*(.6+.6*high);
-        gl_FragColor=vec4(c,1.);
+        gl_FragColor=vec4(c,solid);
       }`],
     lens: [QUAD, `${HEAD}uniform sampler2D scene;uniform vec2 size,hand;uniform float t,bass,kick,wild,glitch,force;${NOISE}
-      vec3 at(vec2 u){return texture2D(scene,1.-abs(1.-abs(u))).rgb;}
+      vec4 at(vec2 u){return texture2D(scene,1.-abs(1.-abs(u)));}
       void main(){
         float wide=size.x/size.y;vec2 d=(v-.5)*vec2(min(wide,1.6),1.);float r=dot(d,d);
         vec2 u=.5+(v-.5)*(.9+(.17+.07*bass)*r);
@@ -94,16 +95,16 @@ const Visuals = (canvas) => {
         if(chunk>.5){vec2 px=vec2(70.*wide,70.);u=(floor(u*px)+.5)/px+vec2(.03,-.02)*(hash(cell)-.5)*4.;}
         // The VR part: red, green and blue bend by different amounts, more towards the edge
         vec2 split=(v-.5)*(r*(.035+.05*bass+.05*wild*kick)+.0012)+vec2(slip*.12+glitch*.004,0.)+(v-hand)*bubble*.16;
-        vec3 c=vec3(0.),w=vec3(0.);
+        vec3 c=vec3(0.),w=vec3(0.);float solid=0.;
         for(int i=0;i<5;i++){
           float k=float(i)/4.;vec3 m=vec3(max(0.,1.-k*2.),1.-abs(k*2.-1.),max(0.,k*2.-1.))+.04;
-          c+=at(u+split*(k*2.-1.))*m;w+=m;
+          vec4 s=at(u+split*(k*2.-1.));c+=s.rgb*m;w+=m;solid+=s.a*.2;
         }
         c/=w;
-        c*=.94+.06*sin(v.y*size.y*1.6);
-        c*=1.-smoothstep(.22,.72,r)*.75;
+        float shade=(.94+.06*sin(v.y*size.y*1.6))*(1.-smoothstep(.22,.72,r)*.75);
+        c*=shade;solid=1.-(1.-solid)*shade; // the scan lines and dark corners fall on the video too
         c+=(hash(v*size+t)-.5)*.035;
-        gl_FragColor=vec4(c,1.);
+        gl_FragColor=vec4(max(c,0.),solid);
       }`],
   };
 
@@ -146,27 +147,59 @@ const Visuals = (canvas) => {
     paint = target(w, h); spare = target(w, h); scene = target(w, h); mine = target(w, h);
   }
 
-  // The tag is drawn in 2D: red is the face of the letters, green the fat outline with its drips
-  const tag = texture();
+  // The tag is written by hand in 2D: red is the paint, green the mist of overspray around it.
+  // Every letter gets its own size, tilt and height, then come the crown, the underline and the runs.
+  const tag = texture(), FONT = (s) => `${s}px "Sedgwick Ave Display", "Permanent Marker", cursive`;
   function write(word) {
-    const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
-    const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 1024, 512);
-    const words = (word || '').toUpperCase().split(/\s+/).filter(Boolean), font = (s) => `${s}px "Rubik Wet Paint", Impact, sans-serif`;
-    g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    const TW = 2048, TH = 1024, c = document.createElement('canvas'); c.width = TW; c.height = TH;
+    const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, TW, TH);
+    let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, off = (n) => (rnd() - .5) * 2 * n;
+    // This hand mixes capitals and small letters, but a small L reads as an I
+    const words = (word || '').toLowerCase().split(/\s+/).filter(Boolean).map((w) => (w[0].toUpperCase() + w.slice(1)).replace(/l/g, 'L'));
+    g.textBaseline = 'alphabetic'; g.lineJoin = g.lineCap = 'round';
     // Try every way to break the words into up to three lines and keep the one with the biggest letters
-    g.font = font(100);
+    g.font = FONT(100);
     let lines = [], s = 0;
     for (let cuts = 0; cuts < 2 ** Math.max(0, words.length - 1); cuts++) {
       const rows = words.reduce((r, w, i) => { if (i && !(cuts >> (i - 1) & 1)) r[r.length - 1] += ` ${w}`; else r.push(w); return r; }, []);
-      const fits = Math.min(300, 86000 / Math.max(1, ...rows.map((r) => g.measureText(r).width)), 430 / rows.length);
+      const fits = Math.min(520, 143000 / Math.max(1, ...rows.map((r) => g.measureText(r).width)), 880 / rows.length);
       if (rows.length < 4 && fits > s) { s = fits; lines = rows; }
     }
-    g.font = font(s); g.lineWidth = s * .16;
-    const each = (f) => lines.forEach((l, i) => f(l, 512, 256 + (i - (lines.length - 1) / 2) * s * .98));
+    const strokes = [], runs = []; // everything is kept as a list so it can be drawn once as mist and once as paint
+    lines.forEach((line, n) => {
+      g.font = FONT(s);
+      let x = TW / 2 - g.measureText(line).width / 2 + (n - (lines.length - 1) / 2) * s * .12;
+      const base = TH / 2 + s * .27 + (n - (lines.length - 1) / 2) * s * .93;
+      [...line].forEach((ch) => {
+        const w = g.measureText(ch).width, size = s * (1.04 + off(.13)), y = base + off(s * .05), turn = off(.09);
+        if (ch !== ' ') {
+          strokes.push(() => { g.save(); g.translate(x0, y); g.rotate(turn); g.font = FONT(size); g.lineWidth = s * .01; g.strokeText(ch, 0, 0); g.fillText(ch, 0, 0); g.restore(); });
+          const x0 = x;
+          if (rnd() < .6) runs.push([x + w * (.25 + rnd() * .4), y - s * .06, s * (.16 + rnd() * .4), s * (.02 + rnd() * .018)]);
+        }
+        x += w * 1.01;
+      });
+    });
+    if (lines.length) {
+      const wide = Math.max(...lines.map((l) => g.measureText(l).width)), left = TW / 2 - wide / 2, top = TH / 2 - s * (.4 + .46 * (lines.length - 1)), low = TH / 2 + s * (.42 + .46 * (lines.length - 1));
+      const path = (pts, lw) => strokes.push(() => { g.lineWidth = lw; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); });
+      const k = s * .2, cx = left + s * .1, cy = top + s * .1; // a crown, crooked, on the first letter
+      path([[-.9, .5], [-1.1, -.6], [-.4, .05], [.05, -.95], [.4, 0], [1.1, -.7], [.85, .45], [-.95, .55]].map(([x, y]) => [cx + (x * .97 + y * .2) * k, cy + (y * .97 - x * .2) * k]), s * .04);
+      strokes.push(() => { g.lineWidth = s * .05; g.beginPath(); g.moveTo(left + wide * .12, low + s * .02); g.quadraticCurveTo(left + wide * .6, low - s * .1, left + wide * 1.02, low - s * .06); g.quadraticCurveTo(left + wide * .6, low + s * .02, left + wide * .34, low + s * .12); g.stroke(); });
+    }
+    const all = () => { strokes.forEach((f) => f()); runs.forEach(([x, y, l, w]) => { g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(x + off(2), y + l); g.stroke(); g.beginPath(); g.arc(x, y + l, w * .8, 0, 7); g.fill(); }); };
     g.globalCompositeOperation = 'lighter';
-    g.strokeStyle = g.fillStyle = '#0f0';
-    each((...a) => { g.strokeText(...a); g.fillText(...a); });
-    g.fillStyle = '#f00'; each((...a) => g.fillText(...a));
+    g.strokeStyle = g.fillStyle = '#0b0'; g.shadowColor = '#0f0'; g.shadowBlur = s * .16; g.shadowOffsetX = s * .02; g.shadowOffsetY = s * .03; strokes.forEach((f) => f());
+    g.shadowBlur = g.shadowOffsetX = g.shadowOffsetY = 0;
+    // Specks thrown off the can: only near the letters, where the mist is
+    const near = lines.length ? g.getImageData(0, 0, TW, TH).data : [];
+    g.strokeStyle = g.fillStyle = '#f00';
+    g.globalCompositeOperation = 'lighten';
+    all();
+    for (let i = 0; i < 9000 && lines.length; i++) {
+      const x = rnd() * TW | 0, y = rnd() * TH | 0, m = near[(y * TW + x) * 4 + 1] / 255;
+      if (rnd() < m * .8) { g.globalAlpha = .4 + rnd() * .6; g.beginPath(); g.arc(x, y, .8 + rnd() ** 3 * 6, 0, 7); g.fill(); }
+    }
     gl.bindTexture(gl.TEXTURE_2D, tag);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
@@ -218,7 +251,7 @@ const Visuals = (canvas) => {
     return to < parts;
   }
 
-  let flow = 0, glitch = 0, slow = 0, look = [0, 0];
+  let clear = 0, open = false, flow = 0, glitch = 0, slow = 0, look = [0, 0];
   function use(prog, to, textures, numbers) {
     gl.useProgram(prog.p);
     gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.f : null); gl.viewport(0, 0, W, H);
@@ -243,6 +276,7 @@ const Visuals = (canvas) => {
     if (slow > 30 && quality > .45) { quality *= .8; slow = 0; }
     fit();
     const { bass, mid, high, kick, beat, on } = sound, w = wild ? 1 : 0;
+    clear = Math.min(1, Math.max(0, clear + (open ? dt : -dt) * .8));
     flow += dt * (.35 + bass * 1.1 + mid * .5);
     look[0] += (aim[0] - look[0]) * .06; look[1] += (aim[1] - look[1]) * .06;
     if (beat) { if (Math.random() < .55) doodle(); else splat(); if (Math.random() < .55 + w) glitch = 1; }
@@ -269,7 +303,7 @@ const Visuals = (canvas) => {
     paint = layer(paint, list, .0015 + .009 * bass, .9945); list = [];
     mine = layer(mine, own, 0, .9988); own = [];
     force += ((hold ? 1 : 0) - force) * (hold ? .25 : .06);
-    use(P.scene, scene, [['paint', paint.t], ['tag', tag], ['mine', mine.t]], { size: [W, H], look, hand, force, t, bass, mid, high, kick, flow });
+    use(P.scene, scene, [['paint', paint.t], ['tag', tag], ['mine', mine.t]], { size: [W, H], look, hand, force, t, bass, mid, high, kick, flow, clear: clear * clear * (3 - 2 * clear) });
     use(P.lens, null, [['scene', scene.t]], { size: [W, H], hand, force, t, bass, kick, wild: w, glitch });
   }
 
@@ -293,6 +327,7 @@ const Visuals = (canvas) => {
 
   return {
     draw, write,
+    open(yes) { open = yes; }, // let a video behind the canvas show through
     down(x, y) { hold = true; hand = [x, y]; ink = Math.floor(ink) + 1; spray(x, y, true); },
     move(x, y) { hand = [x, y]; spray(x, y); },
     up() { hold = false; },

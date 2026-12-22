@@ -2,7 +2,7 @@
 
 A music visualizer that sprays graffiti, throws glitter and glitches like it's 2001, all seen through a VR-style lens that splits the colours at the edges.
 
-![Chrome bubble letters that say Chloe de Gucci, with dripping spray paint, crowns, stars and glitter around them](preview.jpg)
+![A hand-sprayed pink and yellow tag that says Chloe de Gucci, with a crown, drips and glitter](preview.jpg)
 
 ## Play with it
 
@@ -10,6 +10,7 @@ A music visualizer that sprays graffiti, throws glitter and glitches like it's 2
 - **Your song** plays a file from your device. **Microphone** listens to the room. Nothing is uploaded or recorded.
 - **Tag** changes the lettering.
 - **Drag** anywhere to spray.
+- **Video** plays episodes of [Off the Air](https://www.youtube.com/@adultswim) behind the graffiti, muted, in YouTube's own player. **Next clip** changes the episode.
 - **Wild mode** turns the glitches up. It's off by default because it may bother people who are sensitive to flashing.
 
 ## How it works
@@ -17,8 +18,11 @@ A music visualizer that sprays graffiti, throws glitter and glitches like it's 2
 | File | What it does |
 | --- | --- |
 | `audio.js` | Synthesizes the beat, and turns any sound into bass, mid, high and kick |
-| `visuals.js` | WebGL. One pass remembers the paint and lets it drip, one draws the chrome, tag and glitter, one glitches the picture and bends it through the lens |
+| `visuals.js` | WebGL. One pass remembers the paint and lets it drip, one draws the wall, tag and glitter, one glitches the picture and bends it through the lens |
+| `clips.js` | The YouTube player behind the see-through canvas |
 | `app.js` | Buttons, pointer and the frame loop |
+
+The lettering is [Sedgwick Ave Display](https://fonts.google.com/specimen/Sedgwick+Ave+Display), a free font based on graffiti handstyles.
 
 There is no framework and no build step. Run `npx http-server` in this folder, or put it on any static host.
 

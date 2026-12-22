@@ -2,6 +2,13 @@
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(--ink);font:800 14px/1.2 Archivo,Helvetica,Arial,sans-serif;font-stretch:112%}
 #stage{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+/* The video covers the page like a background photo, whatever the shape of the window */
+#clip{position:fixed;inset:0;overflow:hidden;background:#000}
+#clip iframe{position:absolute;left:50%;top:50%;width:max(100vw,177.78vh);height:max(100vh,56.25vw);translate:-50% -50%;scale:var(--pump,1);border:0;pointer-events:none}
+#credit{position:fixed;left:12px;top:12px;margin:0;display:flex;align-items:center;gap:6px;max-width:calc(100% - 24px)}
+#credit[hidden]{display:none}
+#credit button{white-space:nowrap}
+#credit a{padding:6px 10px;color:#fff;background:var(--ink)}
 #panel{position:fixed;left:50%;bottom:12px;translate:-50% 0;width:max-content;max-width:calc(100% - 20px);margin:0;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:8px;background:#c9c6dc;border:2px solid;border-color:#fff #6f6b8a #6f6b8a #fff}
 button,.button,.tag{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;font:inherit;color:inherit;background:var(--ice);border:2px solid;border-color:#fff #6f6b8a #6f6b8a #fff;border-radius:0;cursor:pointer}
 button:active,.button:active,[aria-pressed=true]{border-color:#6f6b8a #fff #fff #6f6b8a}
@@ -11,8 +18,10 @@ button:active,.button:active,[aria-pressed=true]{border-color:#6f6b8a #fff #fff 
 .tag{cursor:text}
 .tag input{width:11.5em;height:30px;padding:0 6px;font:inherit;font-size:16px;color:inherit;text-transform:uppercase;background:#fff;border:2px solid;border-color:#6f6b8a #fff #fff #6f6b8a;border-radius:0}
 :focus-visible,.button:focus-within{outline:3px solid var(--ink);outline-offset:-5px}
-#hint,#note{position:fixed;left:50%;top:14px;translate:-50% 0;margin:0;padding:6px 12px;max-width:calc(100% - 24px);background:var(--ink);color:#fff;pointer-events:none;transition:opacity .4s}
+#hint,#note{position:fixed;left:50%;top:72px;translate:-50% 0;margin:0;padding:6px 12px;max-width:calc(100% - 24px);background:var(--ink);color:#fff;pointer-events:none;transition:opacity .4s}
 #note{top:auto;bottom:140px;background:var(--lime);color:var(--ink)}
 #note:empty,.sprayed #hint{opacity:0}
 @media(max-width:560px){button,.button,.tag{padding:0 10px;font-size:13px}#note{bottom:180px}}
-@media(max-height:360px){#hint{display:none}}
+/* In a small window only the essentials stay, so there is a picture left to look at */
+@media(max-height:440px){#hint,#panel>:not(#beat,#full,#note){display:none}#panel{padding:5px}#note{bottom:80px}}
+

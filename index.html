@@ -7,23 +7,27 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23ff4f9a' d='M7 0h2v5h1v1h6v2h-6v1h-1v7h-2v-7h-1v-1h-6v-2h6v-1h1z'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Rubik+Wet+Paint&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Sedgwick+Ave+Display&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div id="clip"></div>
 <canvas id="stage" role="img" aria-label="Graffiti, glitter and glitches moving with the music. Drag to spray."></canvas>
+<p id="credit" hidden><a target="_blank" rel="noopener"></a><button type="button" id="next">Next clip</button></p>
 <p id="hint">Drag to spray</p>
 <form id="panel" autocomplete="off">
   <button type="button" id="beat" aria-pressed="false">Play the beat</button>
   <label class="button" tabindex="-1">Your song<input type="file" id="song" accept="audio/*"></label>
   <button type="button" id="mic" aria-pressed="false">Microphone</button>
   <label class="tag">Tag <input type="text" id="tag" maxlength="18" value="CHLOE DE GUCCI" spellcheck="false" enterkeyhint="done"></label>
+  <button type="button" id="video" aria-pressed="false">Video</button>
   <button type="button" id="wild" aria-pressed="false" title="Stronger glitches. May bother people who are sensitive to flashing.">Wild mode</button>
   <button type="button" id="full">Full screen</button>
 </form>
 <p id="note" role="status"></p>
 <script src="audio.js"></script>
 <script src="visuals.js"></script>
+<script src="clips.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -7,7 +7,7 @@
 
   const write = () => show.write($('#tag').value);
   write();
-  document.fonts.load('100px "Rubik Wet Paint"').then(write, () => {});
+  document.fonts.load('100px "Sedgwick Ave Display"').then(write, () => {});
   $('#tag').addEventListener('input', write);
   $('#panel').addEventListener('submit', (e) => { e.preventDefault(); $('#tag').blur(); });
 
@@ -53,11 +53,14 @@
   let going = false, last = 0, t = 0;
   function frame(now) {
     const real = Math.max(0, (now - last) / 1000), dt = Math.min(.05, real); last = now; t += dt;
-    show.draw(t, dt, Sound.read(now), wild, aim);
+    const sound = Sound.read(now);
+    show.draw(t, dt, sound, wild, aim);
+    $('#clip').style.setProperty('--pump', (1.02 + .05 * sound.bass + .04 * sound.kick).toFixed(3));
     requestAnimationFrame(frame);
   }
   function run() { if (!going) { going = true; last = performance.now(); requestAnimationFrame(frame); } }
   if (calm) show.draw(0, .016, Sound.read(0), false, aim); else run();
+  Clips((on) => { show.open(on); run(); });
   stage.addEventListener('webglcontextlost', () => location.reload());
   document.addEventListener('visibilitychange', () => { if (document.hidden && Sound.source !== 'none') { Sound.stop(); refresh(); } });
 })();
