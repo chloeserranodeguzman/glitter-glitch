@@ -10,7 +10,7 @@ permissions:
   contents: read
 jobs:
   install:
-    runs-on: macos-26
+    runs-on: macos-15 # Apple silicon. The Intel ones keep the window hidden, so nothing draws or plays
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5

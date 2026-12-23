@@ -277,7 +277,22 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
             let kept = false; try { localStorage.setItem('mac-check', '1'); kept = localStorage.getItem('mac-check') === '1'; localStorage.removeItem('mac-check') } catch {}
             const broken = [...document.images].filter((i) => i.complete && !i.naturalWidth && i.currentSrc).map((i) => i.currentSrc)
             const video = document.querySelector('video')
-            return JSON.stringify({ title: document.title, address: location.href, words: document.body.innerText.length, saves: kept,
+            // Glitter Glitch: does the beat play, and does a song file? Each should reach a loud level within three seconds.
+            const loudest = async (start) => {
+              start(); let top = 0
+              for (let i = 0; i < 30; i++) { await new Promise((d) => setTimeout(d, 100)); if (Sound.source !== 'none') top = Math.max(top, Sound.read(performance.now()).bass) }
+              const was = Sound.source; Sound.stop(); return was + ' ' + top.toFixed(2)
+            }
+            const wave = () => { // four seconds of a low note, as a WAV file
+              const n = 176400, v = new DataView(new ArrayBuffer(44 + n * 2)), word = (at, t) => [...t].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)))
+              word(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); word(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true)
+              v.setUint32(24, 44100, true); v.setUint32(28, 88200, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); word(36, 'data'); v.setUint32(40, n * 2, true)
+              for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.sin(i / 44100 * 6.283 * 80) * 20000, true)
+              const files = new DataTransfer(); files.items.add(new File([v.buffer], 'test.wav', { type: 'audio/wav' }))
+              const pick = document.querySelector('#song'); pick.files = files.files; pick.dispatchEvent(new Event('change'))
+            }
+            const beat = await loudest(() => document.querySelector('#beat').click()), song = await loudest(wave)
+            return JSON.stringify({ title: document.title, address: location.href, words: document.body.innerText.length, saves: kept, hidden: document.hidden, beat, song,
               microphone: !!navigator.mediaDevices?.getUserMedia, webgl: !!document.createElement('canvas').getContext('webgl'), broken,
               video: video ? video.readyState : null })
             """

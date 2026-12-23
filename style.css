@@ -1,4 +1,4 @@
-@font-face{font-family:Chronic;src:url(fonts/chronic.ttf)}
+@font-face{font-family:Tag;src:url(fonts/sedgwick-ave-display.ttf)}
 :root{color-scheme:dark;--ink:#12061f;--pink:#ff4f9a;--lime:#b6ff3c;--ice:#d9f3ff}
 *{box-sizing:border-box;min-width:0}
 body{visibility:visible}

@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23ff4f9a' d='M7 0h2v5h1v1h6v2h-6v1h-1v7h-2v-7h-1v-1h-6v-2h6v-1h1z'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Sedgwick+Ave+Display&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&display=swap">
 <style>html{background:#12061f}body{visibility:hidden}</style>
 </head>
 <body>
@@ -31,7 +31,7 @@
 // This asks for each file first (no-cache downloads it only if it changed), then loads them in order.
 (async () => {
   const scripts = ['audio.js', 'visuals.js', 'clips.js', 'app.js'];
-  await Promise.all(['style.css', 'fonts/chronic.ttf', ...scripts].map((f) => fetch(f, { cache: 'no-cache' }).catch(() => {})));
+  await Promise.all(['style.css', 'fonts/sedgwick-ave-display.ttf', ...scripts].map((f) => fetch(f, { cache: 'no-cache' }).catch(() => {})));
   const load = (tag, props) => new Promise((done) => document.head.append(Object.assign(document.createElement(tag), props, { onload: done, onerror: done })));
   await load('link', { rel: 'stylesheet', href: 'style.css' });
   for (const src of scripts) await load('script', { src });
