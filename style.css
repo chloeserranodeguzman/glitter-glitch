@@ -15,6 +15,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(-
 button,.button,.tag{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;font:inherit;color:inherit;background:var(--ice);border:2px solid;border-color:#fff #6f6b8a #6f6b8a #fff;border-radius:0;cursor:pointer}
 button:active,.button:active,[aria-pressed=true]{border-color:#6f6b8a #fff #fff #6f6b8a}
 #beat{background:var(--pink)}
+/* A little light on each switch, so on and off don't depend on telling green from blue */
+:is(#video,#glitch,#glitter)::before{content:"";flex:none;width:10px;height:10px;border:2px solid var(--ink)}
+:is(#video,#glitch,#glitter)[aria-pressed=true]::before{background:var(--ink)}
 [aria-pressed=true],#beat[aria-pressed=true]{background:var(--lime)}
 .button input{position:absolute;opacity:0;width:1px;height:1px}
 .tag{cursor:text}
@@ -23,7 +26,11 @@ button:active,.button:active,[aria-pressed=true]{border-color:#6f6b8a #fff #fff 
 #hint,#note{position:fixed;left:50%;top:72px;translate:-50% 0;margin:0;padding:6px 12px;max-width:calc(100% - 24px);background:var(--ink);color:#fff;pointer-events:none;transition:opacity .4s}
 #note{top:auto;bottom:140px;background:var(--lime);color:var(--ink)}
 #note:empty,.sprayed #hint{opacity:0}
-@media(max-width:560px){button,.button,.tag{padding:0 10px;font-size:13px}#note{bottom:180px}}
+/* On a phone: sound on the first row, your tag on the second, switches on the third */
+@media(max-width:560px){button,.button,.tag{padding:0 6px;font-size:13px;gap:6px}#credit button{padding:0 12px}#note{bottom:180px}
+#panel{display:grid;grid-template-columns:repeat(12,1fr);width:calc(100% - 20px)}#panel>*{justify-content:center;text-align:center}
+#beat,.button,#mic{grid-column:span 4}#panel>.tag{grid-column:1/-1;padding:0 8px 0 12px}.tag input{flex:1}
+#video,#glitch,#glitter,#full{grid-column:span 3}#panel:has(#full[hidden]) :is(#video,#glitch,#glitter){grid-column:span 4}}
 /* In a small window only the essentials stay, so there is a picture left to look at */
 @media(max-height:440px){#hint,#panel>:not(#beat,#full,#note){display:none}#panel{padding:5px}#note{bottom:80px}}
 
