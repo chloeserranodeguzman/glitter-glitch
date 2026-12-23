@@ -36,7 +36,7 @@
   stage.addEventListener('pointerdown', (e) => { down = true; stage.setPointerCapture(e.pointerId); [px, py] = spot(e); show.down(px, py); document.body.classList.add('sprayed'); run(); });
   stage.addEventListener('pointermove', (e) => {
     const [x, y] = spot(e); aim = [x - .5, y - .5];
-    if (down) { const n = Math.min(24, 1 + Math.hypot(x - px, y - py) / .012 | 0); for (let i = 1; i <= n; i++) show.move(px + (x - px) * i / n, py + (y - py) * i / n); }
+    if (down) { const n = Math.min(60, 1 + Math.hypot(x - px, y - py) / .006 | 0); for (let i = 1; i <= n; i++) show.move(px + (x - px) * i / n, py + (y - py) * i / n); }
     [px, py] = [x, y];
   });
   ['pointerup', 'pointercancel'].forEach((k) => stage.addEventListener(k, () => { down = false; show.up(); }));
