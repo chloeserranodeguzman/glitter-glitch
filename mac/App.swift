@@ -292,16 +292,17 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
               const pick = document.querySelector('#song'); pick.files = files.files; pick.dispatchEvent(new Event('change'))
             }
             const beat = await loudest(() => document.querySelector('#beat').click()), song = await loudest(wave)
-            return JSON.stringify({ title: document.title, address: location.href, words: document.body.innerText.length, saves: kept, hidden: document.hidden, beat, song,
+            return JSON.stringify({ title: document.title, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, address: location.href, words: document.body.innerText.length, saves: kept, hidden: document.hidden, beat, song,
               microphone: !!navigator.mediaDevices?.getUserMedia, webgl: !!document.createElement('canvas').getContext('webgl'), broken,
               video: video ? video.readyState : null })
             """
-            web.callAsyncJavaScript(look, arguments: [:], in: nil, in: .page) { result in
-                guard case let .success(value) = result else { stop("The page did not answer. \(result)") }
-                print("CHECK \(value)")
-                self.web.takeSnapshot(with: nil) { image, _ in
-                    guard let tiff = image?.tiffRepresentation, let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]),
-                          (try? png.write(to: URL(fileURLWithPath: file))) != nil else { stop("No picture could be taken.") }
+            // The picture comes first, so it shows what someone sees before they press anything
+            web.takeSnapshot(with: nil) { image, _ in
+                guard let tiff = image?.tiffRepresentation, let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]),
+                      (try? png.write(to: URL(fileURLWithPath: file))) != nil else { stop("No picture could be taken.") }
+                self.web.callAsyncJavaScript(look, arguments: [:], in: nil, in: .page) { result in
+                    guard case let .success(value) = result else { stop("The page did not answer. \(result)") }
+                    print("CHECK \(value)")
                     self.node?.terminationHandler = nil
                     NSApp.terminate(nil)
                 }
