@@ -1,10 +1,12 @@
-// Three WebGL passes per frame:
+// Three WebGL passes per frame, and the 3D glitter from air.js between the first two:
 //   1. paint  a canvas that remembers: spray dots land on it, drift outwards and fade
 //   2. scene  liquid chrome (or a see-through wall when a video plays behind the canvas), the paint, the 3D tag and the glitter
 //   3. lens   glitch blocks, then a VR-style lens that bends the edges and splits the colours
 const Visuals = (canvas) => {
-  const gl = canvas.getContext('webgl', { alpha: true, antialias: false, powerPreference: 'high-performance' });
+  const wants = { alpha: true, antialias: false, powerPreference: 'high-performance' };
+  const gl = canvas.getContext('webgl2', wants) || canvas.getContext('webgl', wants);
   if (!gl) return null;
+  const air = Air(gl, canvas);
 
   const NOISE = `
     float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -25,7 +27,7 @@ const Visuals = (canvas) => {
       }`],
     spray: [`attribute vec4 dot_;attribute vec4 ink;varying vec4 c;void main(){c=ink;gl_Position=vec4(dot_.xy*2.-1.,0.,1.);gl_PointSize=dot_.z;}`,
       `precision mediump float;varying vec4 c;void main(){float r=length(gl_PointCoord-.5)*2.;float a=c.a*smoothstep(1.,.35,r);gl_FragColor=vec4(c.rgb*a,a);}`],
-    scene: [QUAD, `${HEAD}uniform sampler2D paint,tag,mine;uniform vec2 size,look,hand;uniform float t,bass,mid,high,kick,flow,force,clear,sparkle;${NOISE}
+    scene: [QUAD, `${HEAD}uniform sampler2D paint,tag,mine,far,near_,glow;uniform vec2 size,look,hand;uniform float t,bass,mid,high,kick,flow,force,clear,sparkle,deep;${NOISE}
       float star(vec2 p,float r){p=abs(p)/r;return smoothstep(1.,0.,length(p))*min(1.,.05/(p.x*p.y*6.+.02))+smoothstep(.16,.0,length(p));}
       vec3 glitter(vec2 p,float density,float cover){
         vec3 sum=vec3(0.);
@@ -51,6 +53,8 @@ const Visuals = (canvas) => {
         vec4 s=texture2D(paint,v+look*.012)*(1.-.35*clear);
         c=c*(1.-s.a)+s.rgb;solid=solid*(1.-s.a)+s.a;
         c+=s.a*glitter(p,24.,.7+.3*high)*(.7+1.1*high);
+        // Flakes behind the tag. deep is 1 when air.js draws them, 0 when the flat glitter below stands in
+        if(deep>.5){vec4 f=texture2D(far,v)*sparkle;c=c*(1.-min(f.a,1.))+f.rgb;solid=solid*(1.-min(f.a,1.))+min(f.a,1.);}
         // The tag: the same hand three times in other colours, further back each time, then the fresh coat on top
         float zoom=(1.42-.1*bass-.09*kick)*max(1.,1.42/wide);
         vec2 sway=vec2(sin(flow*.5),cos(flow*.4))*.02+look*.12;
@@ -74,6 +78,10 @@ const Visuals = (canvas) => {
         vec4 m=texture2D(mine,v);
         c=c*(1.-m.a)+m.rgb*(.88+.24*noise(v*size*.09));solid=solid*(1.-m.a)+m.a;
         c+=m.a*glitter(p+5.,22.,.95)*1.5;
+        if(deep>.5){ // flakes in front, and their glow over everything
+          vec4 f=texture2D(near_,v)*sparkle;float a=min(f.a,1.);c=c*(1.-a)+f.rgb;solid=solid*(1.-a)+a;
+          c+=texture2D(glow,v).rgb*sparkle*1.1;gl_FragColor=vec4(c,solid);return;
+        }
         vec2 near=(v-hand)*vec2(wide,1.);
         c+=glitter(p+t*.12,11.,1.)*exp(-dot(near,near)*22.)*force*2.2;
         // Loose glitter in the air
@@ -276,7 +284,7 @@ const Visuals = (canvas) => {
   function draw(t, dt, sound, mode, aim) { // mode: { glitch, glitter }, each true or false
     // If the device struggles, draw fewer pixels
     slow = dt > .03 ? slow + 1 : Math.max(0, slow - .5);
-    if (slow > 30 && quality > .45) { quality *= .8; slow = 0; }
+    if (slow > 30 && quality > .45) { quality *= .8; slow = 0; if (air) air.ease(); }
     fit();
     const { bass, mid, high, kick, beat, on } = sound;
     clear = Math.min(1, Math.max(0, clear + (open ? dt : -dt) * .8));
@@ -285,6 +293,7 @@ const Visuals = (canvas) => {
     if (beat) { if (Math.random() < .55) doodle(); else splat(); if (Math.random() < .55) glitch = 1; }
     glitch = mode.glitch ? Math.max(on ? 0 : .12, glitch * (1 - dt * 4.5)) : 0;
     sparkle += ((mode.glitter ? 1 : 0) - sparkle) * Math.min(1, dt * 6);
+    if (air && beat && mode.glitter) air.burst();
     cans.forEach((c) => {
       const speed = .5 + mid * 1.7; c.a += dt * speed;
       const x = .5 + .44 * Math.sin(c.a * (.9 + c.i * .23) + c.i * 2), y = .54 + .36 * Math.sin(c.a * (1.27 - c.i * .17) + c.i);
@@ -307,7 +316,8 @@ const Visuals = (canvas) => {
     paint = layer(paint, list, .0015 + .009 * bass, .9945); list = [];
     mine = layer(mine, own, 0, .9988); own = [];
     force += ((hold ? 1 : 0) - force) * (hold ? .25 : .06);
-    use(P.scene, scene, [['paint', paint.t], ['tag', tag], ['mine', mine.t]], { size: [W, H], look, hand, force, t, bass, mid, high, kick, flow, clear: clear * clear * (3 - 2 * clear), sparkle });
+    const flakes = air && sparkle > .01 ? air.draw(W, H, t, dt, sound, look) : null;
+    use(P.scene, scene, [['paint', paint.t], ['tag', tag], ['mine', mine.t], ...(flakes ? [['far', flakes.far], ['near_', flakes.near], ['glow', flakes.glow]] : [])], { deep: flakes ? 1 : 0, size: [W, H], look, hand, force, t, bass, mid, high, kick, flow, clear: clear * clear * (3 - 2 * clear), sparkle });
     use(P.lens, null, [['scene', scene.t]], { size: [W, H], hand, force, t, bass, glitch });
   }
 
@@ -326,6 +336,7 @@ const Visuals = (canvas) => {
       const n = Math.random() * 6.283, d = size * (.4 + Math.random() * (burst ? .9 : .55));
       dot(X + Math.cos(n) * d * H / W, Y + Math.sin(n) * d, .005 + Math.random() * .012, c, .9, own);
     }
+    if (air && sparkle > .5) air.toss(X, Y, c, burst ? 70 : 3);
     if (Math.random() < (burst ? 1 : .09)) for (let i = 0; i < (burst ? 4 : 1); i++) drips.push({ own: true, x: X + (Math.random() - .5) * size * .7 * H / W, y: Y, v: .1 + Math.random() * .2, left: .7 + Math.random() * 1.3, c });
   }
 
