@@ -1,10 +1,12 @@
-// Three WebGL passes per frame:
+// Three WebGL passes per frame, and the 3D glitter from air.js between the first two:
 //   1. paint  a canvas that remembers: spray dots land on it, drift outwards and fade
 //   2. scene  liquid chrome (or a see-through wall when a video plays behind the canvas), the paint, the 3D tag and the glitter
 //   3. lens   glitch blocks, then a VR-style lens that bends the edges and splits the colours
 const Visuals = (canvas) => {
-  const gl = canvas.getContext('webgl', { alpha: true, antialias: false, powerPreference: 'high-performance' });
+  const wants = { alpha: true, antialias: false, powerPreference: 'high-performance' };
+  const gl = canvas.getContext('webgl2', wants) || canvas.getContext('webgl', wants);
   if (!gl) return null;
+  const air = Air(gl, canvas);
 
   const NOISE = `
     float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -25,7 +27,7 @@ const Visuals = (canvas) => {
       }`],
     spray: [`attribute vec4 dot_;attribute vec4 ink;varying vec4 c;void main(){c=ink;gl_Position=vec4(dot_.xy*2.-1.,0.,1.);gl_PointSize=dot_.z;}`,
       `precision mediump float;varying vec4 c;void main(){float r=length(gl_PointCoord-.5)*2.;float a=c.a*smoothstep(1.,.35,r);gl_FragColor=vec4(c.rgb*a,a);}`],
-    scene: [QUAD, `${HEAD}uniform sampler2D paint,tag,mine;uniform vec2 size,look,hand;uniform float t,bass,mid,high,kick,flow,force,clear,sparkle;${NOISE}
+    scene: [QUAD, `${HEAD}uniform sampler2D paint,tag,mine,far,near_,glow;uniform vec2 size,look,hand;uniform float t,bass,mid,high,kick,flow,force,clear,sparkle,deep;${NOISE}
       float star(vec2 p,float r){p=abs(p)/r;return smoothstep(1.,0.,length(p))*min(1.,.05/(p.x*p.y*6.+.02))+smoothstep(.16,.0,length(p));}
       vec3 glitter(vec2 p,float density,float cover){
         vec3 sum=vec3(0.);
@@ -51,6 +53,8 @@ const Visuals = (canvas) => {
         vec4 s=texture2D(paint,v+look*.012)*(1.-.35*clear);
         c=c*(1.-s.a)+s.rgb;solid=solid*(1.-s.a)+s.a;
         c+=s.a*glitter(p,24.,.7+.3*high)*(.7+1.1*high);
+        // Flakes behind the tag. deep is 1 when air.js draws them, 0 when the flat glitter below stands in
+        if(deep>.5){vec4 f=texture2D(far,v)*sparkle;c=c*(1.-min(f.a,1.))+f.rgb;solid=solid*(1.-min(f.a,1.))+min(f.a,1.);}
         // The tag: the same hand three times in other colours, further back each time, then the fresh coat on top
         float zoom=(1.42-.1*bass-.09*kick)*max(1.,1.42/wide);
         vec2 sway=vec2(sin(flow*.5),cos(flow*.4))*.02+look*.12;
@@ -74,8 +78,12 @@ const Visuals = (canvas) => {
         vec4 m=texture2D(mine,v);
         c=c*(1.-m.a)+m.rgb*(.88+.24*noise(v*size*.09));solid=solid*(1.-m.a)+m.a;
         c+=m.a*glitter(p+5.,22.,.95)*1.5;
+        if(deep>.5){ // flakes in front, and their glow over everything
+          vec4 f=texture2D(near_,v)*sparkle;float a=min(f.a,1.);c=c*(1.-a)+f.rgb;solid=solid*(1.-a)+a;
+          c+=texture2D(glow,v).rgb*sparkle*1.1;gl_FragColor=vec4(c,solid);return;
+        }
         vec2 near=(v-hand)*vec2(wide,1.);
-        c+=glitter(p+t*.12,11.,1.)*exp(-dot(near,near)*22.)*force*2.2;
+        c+=glitter(p+t*.12,11.,1.)*exp(-dot(near,near)*220.)*force*2.2;
         // Loose glitter in the air
         c+=glitter(p*(1.-.05*bass)+9.,6.,.4+.35*high)*(.6+.6*high);
         gl_FragColor=vec4(c,solid);
@@ -86,7 +94,7 @@ const Visuals = (canvas) => {
         float wide=size.x/size.y;vec2 d=(v-.5)*vec2(min(wide,1.6),1.);float r=dot(d,d);
         vec2 u=.5+(v-.5)*(.9+(.17+.07*bass)*r);
         // A bubble in the lens under the visitor's finger
-        vec2 near=(v-hand)*vec2(wide,1.);float bubble=exp(-dot(near,near)*26.)*force;
+        vec2 near=(v-hand)*vec2(wide,1.);float bubble=exp(-dot(near,near)*250.)*force;
         u-=(v-hand)*bubble*.32;
         // Glitch: rows and blocks slip sideways for a few frames at a time. Things move, they do not flash.
         float tick=floor(t*9.);
@@ -140,20 +148,51 @@ const Visuals = (canvas) => {
     return { t, f, w, h };
   }
 
-  let W = 0, H = 0, quality = 1, paint, spare, scene, mine;
+  // If the device struggles, draw fewer pixels, and near the bottom fewer flakes. A cut that doesn't help is undone
+  // (the browser may simply be holding frames back), and quality climbs again once there is room for it.
+  const Pace = () => {
+    let level = 0, clock = 0, pace = .016, slow = 0, skip = 0, trial = null, hold = 0, up = 0, wait = 6;
+    return {
+      get level() { return level; },
+      pardon() { skip = 4; }, // the next frames are slow for another reason, like writing a new tag
+      tick(dt) { // seconds since the last frame
+        if (skip > 0 || dt > .5) { skip--; return; }
+        clock += dt; pace += (dt - pace) * .06;
+        if (trial) {
+          if (clock < trial.end) return;
+          if (pace > trial.pace * .88) { level = trial.level; hold = clock + 30; }
+          trial = null; slow = 0; return;
+        }
+        slow = dt > .03 ? slow + 1 : Math.max(0, slow - .5);
+        if (slow > 30 && level < 4 && clock > hold) {
+          trial = { level, pace, end: clock + 2 + pace * 40 }; level = Math.min(4, level + 2);
+          up = trial.end + wait; wait = Math.min(60, wait * 2);
+        } else if (level && pace < .019 && clock > up) { level--; up = clock + 3; }
+      },
+    };
+  };
+  const pace = Pace();
+
+  let W = 0, H = 0, paint, spare, scene, mine;
   function fit() {
-    const k = Math.min(1.5, window.devicePixelRatio || 1) * quality;
+    const k = Math.min(1.5, window.devicePixelRatio || 1) * .8 ** pace.level;
     const w = Math.max(2, Math.round(canvas.clientWidth * k)), h = Math.max(2, Math.round(canvas.clientHeight * k));
     if (w === W && h === H) return;
     W = canvas.width = w; H = canvas.height = h;
-    [paint, spare, scene, mine].forEach((o) => { if (o) { gl.deleteTexture(o.t); gl.deleteFramebuffer(o.f); } });
-    paint = target(w, h); spare = target(w, h); scene = target(w, h); mine = target(w, h);
+    const old = [paint, spare, scene, mine], keep = (from) => { // the paint moves over to the new size
+      const to = target(w, h);
+      if (from) { gl.disable(gl.BLEND); use(P.fade, to, [['paint', from.t]], { t: 0, push: 0, keep: 1 }); }
+      return to;
+    };
+    paint = keep(paint); mine = keep(mine); spare = target(w, h); scene = target(w, h);
+    old.forEach((o) => { if (o) { gl.deleteTexture(o.t); gl.deleteFramebuffer(o.f); } });
   }
 
   // The tag is written by hand in 2D: red is the paint, green the mist of overspray around it.
   // Every letter gets its own size, tilt and height, then come the crown, the underline and the runs.
   const tag = texture(), FONT = (s) => `${s}px Tag, cursive`;
   function write(word) {
+    pace.pardon();
     const TW = 2048, TH = 1024, c = document.createElement('canvas'); c.width = TW; c.height = TH;
     const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, TW, TH);
     let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, off = (n) => (rnd() - .5) * 2 * n;
@@ -254,7 +293,7 @@ const Visuals = (canvas) => {
     return to < parts;
   }
 
-  let sparkle = 1, clear = 0, open = false, flow = 0, glitch = 0, slow = 0, look = [0, 0];
+  let sparkle = 1, clear = 0, open = false, flow = 0, glitch = 0, last = 0, look = [0, 0];
   function use(prog, to, textures, numbers) {
     gl.useProgram(prog.p);
     gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.f : null); gl.viewport(0, 0, W, H);
@@ -274,9 +313,8 @@ const Visuals = (canvas) => {
     gl.disableVertexAttribArray(a); gl.disableVertexAttribArray(b); gl.disable(gl.BLEND);
   }
   function draw(t, dt, sound, mode, aim) { // mode: { glitch, glitter }, each true or false
-    // If the device struggles, draw fewer pixels
-    slow = dt > .03 ? slow + 1 : Math.max(0, slow - .5);
-    if (slow > 30 && quality > .45) { quality *= .8; slow = 0; }
+    const now = performance.now(); pace.tick((now - last) / 1000); last = now;
+    if (air) air.ease(pace.level > 2);
     fit();
     const { bass, mid, high, kick, beat, on } = sound;
     clear = Math.min(1, Math.max(0, clear + (open ? dt : -dt) * .8));
@@ -285,6 +323,7 @@ const Visuals = (canvas) => {
     if (beat) { if (Math.random() < .55) doodle(); else splat(); if (Math.random() < .55) glitch = 1; }
     glitch = mode.glitch ? Math.max(on ? 0 : .12, glitch * (1 - dt * 4.5)) : 0;
     sparkle += ((mode.glitter ? 1 : 0) - sparkle) * Math.min(1, dt * 6);
+    if (air && beat && mode.glitter) air.burst();
     cans.forEach((c) => {
       const speed = .5 + mid * 1.7; c.a += dt * speed;
       const x = .5 + .44 * Math.sin(c.a * (.9 + c.i * .23) + c.i * 2), y = .54 + .36 * Math.sin(c.a * (1.27 - c.i * .17) + c.i);
@@ -295,7 +334,7 @@ const Visuals = (canvas) => {
     });
     doodles = doodles.filter((d) => scribble(d, dt));
     drips = drips.filter((d) => (d.left -= dt) > 0);
-    drips.forEach((d) => { for (let k = 0; k < 3; k++) { d.y -= d.v * dt / 3; dot(d.x, d.y, (d.own ? .011 : .006) + .004 * d.left, d.c, .85, d.own ? own : list); } });
+    drips.forEach((d) => { for (let k = 0; k < 3; k++) { d.y -= d.v * dt / 3; dot(d.x, d.y, (d.own ? .004 : .006) + .004 * d.left, d.c, .85, d.own ? own : list); } });
 
     const layer = (from, dots, push, keep) => { // fade what was there, then add this frame's dots
       gl.disable(gl.BLEND);
@@ -307,7 +346,8 @@ const Visuals = (canvas) => {
     paint = layer(paint, list, .0015 + .009 * bass, .9945); list = [];
     mine = layer(mine, own, 0, .9988); own = [];
     force += ((hold ? 1 : 0) - force) * (hold ? .25 : .06);
-    use(P.scene, scene, [['paint', paint.t], ['tag', tag], ['mine', mine.t]], { size: [W, H], look, hand, force, t, bass, mid, high, kick, flow, clear: clear * clear * (3 - 2 * clear), sparkle });
+    const flakes = air && sparkle > .01 ? air.draw(W, H, t, dt, sound, look) : null;
+    use(P.scene, scene, [['paint', paint.t], ['tag', tag], ['mine', mine.t], ...(flakes ? [['far', flakes.far], ['near_', flakes.near], ['glow', flakes.glow]] : [])], { deep: flakes ? 1 : 0, size: [W, H], look, hand, force, t, bass, mid, high, kick, flow, clear: clear * clear * (3 - 2 * clear), sparkle });
     use(P.lens, null, [['scene', scene.t]], { size: [W, H], hand, force, t, bass, glitch });
   }
 
@@ -319,14 +359,15 @@ const Visuals = (canvas) => {
   };
   function spray(x, y, burst) {
     const [X, Y] = under(x, y), a = INKS[Math.floor(ink) % 5], b = INKS[(Math.floor(ink) + 1) % 5], f = ink % 1;
-    const c = a.map((v, i) => v + (b[i] - v) * f), size = burst ? .17 : .085;
-    ink += .012; // the colour drifts as you go
+    const c = a.map((v, i) => v + (b[i] - v) * f), size = burst ? .045 : .021;
+    ink += .006; // the colour drifts as you go
     dot(X, Y, size, c, .6, own); dot(X, Y, size * .6, c, .9, own);
     for (let i = 0; i < (burst ? 70 : 12); i++) {
       const n = Math.random() * 6.283, d = size * (.4 + Math.random() * (burst ? .9 : .55));
-      dot(X + Math.cos(n) * d * H / W, Y + Math.sin(n) * d, .005 + Math.random() * .012, c, .9, own);
+      dot(X + Math.cos(n) * d * H / W, Y + Math.sin(n) * d, .002 + Math.random() * .004, c, .9, own);
     }
-    if (Math.random() < (burst ? 1 : .09)) for (let i = 0; i < (burst ? 4 : 1); i++) drips.push({ own: true, x: X + (Math.random() - .5) * size * .7 * H / W, y: Y, v: .1 + Math.random() * .2, left: .7 + Math.random() * 1.3, c });
+    if (air && sparkle > .5) air.toss(X, Y, c, burst ? 70 : 1 + Math.round(Math.random()));
+    if (Math.random() < (burst ? 1 : .045)) for (let i = 0; i < (burst ? 4 : 1); i++) drips.push({ own: true, x: X + (Math.random() - .5) * size * .7 * H / W, y: Y, v: .1 + Math.random() * .2, left: .7 + Math.random() * 1.3, c });
   }
 
   return {

@@ -11,8 +11,9 @@ A music visualizer that sprays graffiti and throws glitter over weird clips from
 - **Play the beat** starts a two-step loop that is synthesized live in your browser. There are no audio files here.
 - **Your song** plays a file from your device. **Microphone** listens to the room. Nothing is uploaded or recorded.
 - **Tag** changes the lettering. It's sprayed by hand each time: every letter gets its own tilt, then come the crown, the underline and the drips.
-- **Drag** to spray thick glitter paint over everything. The colour shifts as you move. Click once for a big splat.
+- **Drag** to spray thick glitter paint over everything. The colour shifts as you move, and flakes fly off the can. Click once for a big splat.
 - **Video** plays episodes of [Off the Air](https://www.youtube.com/@adultswim) behind the graffiti, muted, in YouTube's own player. **Next clip** changes the episode. While a video plays, the wall and the tag go see-through so you can watch it.
+- The **glitter** is in 3D. Flakes drift behind and in front of the tag, catch the light, and fly at you on every kick.
 - **Glitch** and **Glitter** switch those effects on and off, separately.
 
 ## Install it on your Mac
@@ -34,15 +35,17 @@ The app is a small window around this page. Its code is in `mac/App.swift`, and 
 | --- | --- |
 | `audio.js` | Synthesizes the beat, and turns any sound into bass, mid, high and kick |
 | `visuals.js` | WebGL. One pass remembers the paint and lets it drip, one draws the wall, tag and glitter, one glitches the picture and bends it through the lens |
+| `air.js` | The 3D glitter: flakes, focus and glow, drawn with three.js between the wall and the lens |
+| `lib/three.js` | The parts of [three.js](https://github.com/mrdoob/three.js) and [postprocessing](https://github.com/pmndrs/postprocessing) that `air.js` uses. `lib/README.md` says how to update it |
 | `clips.js` | The list of episodes, and the YouTube player that sits behind the see-through canvas |
 | `app.js` | Buttons, pointer and the frame loop |
 | `index.html` | The page. It checks for newer files on every visit, so changes show up right away |
 
 The lettering is [Sedgwick Ave Display](https://fonts.google.com/specimen/Sedgwick+Ave+Display), a graffiti handstyle by Pedro Vergani and Kevin Burke. Its licence, the SIL Open Font License, allows paid work such as gigs, videos and merch. The one thing it forbids is selling the font file by itself. The licence is in `fonts/OFL.txt`.
 
-There is no framework and no build step. Run `npx http-server` in this folder, or put it on any static host.
+There is no build step. Run `npx http-server` in this folder, or put it on any static host.
 
-In a small window only the main buttons show, so there's room for the picture. Phones and older laptops get fewer pixels when they fall behind, so it keeps moving smoothly. If your device asks for reduced motion, no video loads and nothing moves until you press something.
+In a small window only the main buttons show, so there's room for the picture. Phones and older laptops get fewer pixels and fewer flakes when they fall behind, and get them back when they catch up. If your device asks for reduced motion, no video loads and nothing moves until you press something.
 
 ## Use it with your own music
 

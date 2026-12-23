@@ -8,7 +8,13 @@
   const write = () => show.write($('#tag').value);
   write();
   document.fonts.load('100px Tag').then(write, () => {});
-  $('#tag').addEventListener('input', write);
+  // At most one new tag per frame, however fast someone types
+  let writing = false;
+  $('#tag').addEventListener('input', () => {
+    if (writing) return;
+    writing = true;
+    requestAnimationFrame(() => { writing = false; write(); if (!going) still(); });
+  });
   $('#panel').addEventListener('submit', (e) => { e.preventDefault(); $('#tag').blur(); });
 
   function refresh() {
@@ -36,7 +42,7 @@
   stage.addEventListener('pointerdown', (e) => { down = true; stage.setPointerCapture(e.pointerId); [px, py] = spot(e); show.down(px, py); document.body.classList.add('sprayed'); run(); });
   stage.addEventListener('pointermove', (e) => {
     const [x, y] = spot(e); aim = [x - .5, y - .5];
-    if (down) { const n = Math.min(24, 1 + Math.hypot(x - px, y - py) / .012 | 0); for (let i = 1; i <= n; i++) show.move(px + (x - px) * i / n, py + (y - py) * i / n); }
+    if (down) { const n = Math.min(60, 1 + Math.hypot(x - px, y - py) / .006 | 0); for (let i = 1; i <= n; i++) show.move(px + (x - px) * i / n, py + (y - py) * i / n); }
     [px, py] = [x, y];
   });
   ['pointerup', 'pointercancel'].forEach((k) => stage.addEventListener(k, () => { down = false; show.up(); }));
@@ -60,7 +66,8 @@
     requestAnimationFrame(frame);
   }
   function run() { if (!going) { going = true; last = performance.now(); requestAnimationFrame(frame); } }
-  if (calm) show.draw(0, .016, Sound.read(0), mode, aim); else run();
+  const still = () => show.draw(0, .016, Sound.read(0), mode, aim);
+  if (calm) still(); else run();
   Clips((on) => { show.open(on); run(); });
   stage.addEventListener('webglcontextlost', () => location.reload());
   document.addEventListener('visibilitychange', () => { if (document.hidden && Sound.source !== 'none') { Sound.stop(); refresh(); } });
