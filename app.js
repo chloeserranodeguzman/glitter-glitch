@@ -7,13 +7,13 @@
 
   const write = () => show.write($('#tag').value);
   write();
-  document.fonts.load('100px Tag').then(write, () => {});
+  document.fonts.load('100px Tag').then(() => { write(); still(); }, () => {});
   // At most one new tag per frame, however fast someone types
   let writing = false;
   $('#tag').addEventListener('input', () => {
     if (writing) return;
     writing = true;
-    requestAnimationFrame(() => { writing = false; write(); if (!going) still(); });
+    requestAnimationFrame(() => { writing = false; write(); still(); });
   });
   $('#panel').addEventListener('submit', (e) => { e.preventDefault(); $('#tag').blur(); });
 
@@ -76,9 +76,11 @@
     requestAnimationFrame(frame);
   }
   function run() { if (!going) { going = true; last = performance.now(); requestAnimationFrame(frame); } }
-  const still = () => show.draw(0, .016, Sound.read(0), mode, aim);
+  // One picture for when nothing moves. Browsers drop it when the window is hidden or changes size, so then it is drawn again.
+  const still = () => { if (!going) requestAnimationFrame(() => { if (!going) show.draw(0, .016, Sound.read(0), mode, aim); }); };
   if (calm) still(); else run();
+  addEventListener('resize', still); addEventListener('focus', still);
   Clips((on) => { show.open(on); run(); });
   stage.addEventListener('webglcontextlost', () => location.reload());
-  document.addEventListener('visibilitychange', () => { if (document.hidden && Sound.source !== 'none') { Sound.stop(); refresh(); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && Sound.source !== 'none') { Sound.stop(); refresh(); } if (!document.hidden) still(); });
 })();
