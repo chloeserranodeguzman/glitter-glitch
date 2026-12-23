@@ -10,7 +10,7 @@ permissions:
   contents: read
 jobs:
   install:
-    runs-on: macos-26-intel # GitHub often has no Apple silicon Mac free, and gives up after 15 minutes
+    runs-on: macos-15 # Apple silicon. The Intel ones keep the window hidden, so nothing draws or plays
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5

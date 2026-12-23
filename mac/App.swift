@@ -292,7 +292,7 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
               const pick = document.querySelector('#song'); pick.files = files.files; pick.dispatchEvent(new Event('change'))
             }
             const beat = await loudest(() => document.querySelector('#beat').click()), song = await loudest(wave)
-            return JSON.stringify({ title: document.title, address: location.href, words: document.body.innerText.length, saves: kept, beat, song,
+            return JSON.stringify({ title: document.title, address: location.href, words: document.body.innerText.length, saves: kept, hidden: document.hidden, beat, song,
               microphone: !!navigator.mediaDevices?.getUserMedia, webgl: !!document.createElement('canvas').getContext('webgl'), broken,
               video: video ? video.readyState : null })
             """
