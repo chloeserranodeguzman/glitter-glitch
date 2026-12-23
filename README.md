@@ -38,7 +38,7 @@ The app is a small window around this page. Its code is in `mac/App.swift`, and 
 | `app.js` | Buttons, pointer and the frame loop |
 | `index.html` | The page. It checks for newer files on every visit, so changes show up right away |
 
-The lettering is [Chronic](https://www.fontspace.com/chronic-font-f42019) by Johan Waldenström of [11-D](http://www.11-D.net), who lets anyone share it but not sell it. The designer's note is in `fonts/chronic-readme.txt`. Letters it doesn't have, such as é, come from [Sedgwick Ave Display](https://fonts.google.com/specimen/Sedgwick+Ave+Display).
+The lettering is [Sedgwick Ave Display](https://fonts.google.com/specimen/Sedgwick+Ave+Display), a graffiti handstyle by Pedro Vergani and Kevin Burke. Its licence, the SIL Open Font License, allows paid work such as gigs, videos and merch. The one thing it forbids is selling the font file by itself. The licence is in `fonts/OFL.txt`.
 
 There is no framework and no build step. Run `npx http-server` in this folder, or put it on any static host.
 

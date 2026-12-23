@@ -152,13 +152,13 @@ const Visuals = (canvas) => {
 
   // The tag is written by hand in 2D: red is the paint, green the mist of overspray around it.
   // Every letter gets its own size, tilt and height, then come the crown, the underline and the runs.
-  const tag = texture(), FONT = (s) => `${s}px Chronic, "Sedgwick Ave Display", cursive`;
+  const tag = texture(), FONT = (s) => `${s}px Tag, cursive`;
   function write(word) {
     const TW = 2048, TH = 1024, c = document.createElement('canvas'); c.width = TW; c.height = TH;
     const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, TW, TH);
     let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, off = (n) => (rnd() - .5) * 2 * n;
-    // Chronic keeps its letters on the small keys. Anything it lacks, such as é, comes from Sedgwick Ave Display.
-    const words = (word || '').toLowerCase().split(/\s+/).filter(Boolean);
+    // The capitals look most like a tag
+    const words = (word || '').toUpperCase().split(/\s+/).filter(Boolean);
     g.textBaseline = 'alphabetic'; g.lineJoin = g.lineCap = 'round';
     // Try every way to break the words into up to three lines and keep the one with the biggest letters
     g.font = FONT(100);
