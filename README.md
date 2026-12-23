@@ -15,6 +15,19 @@ A music visualizer that sprays graffiti and throws glitter over weird clips from
 - **Video** plays episodes of [Off the Air](https://www.youtube.com/@adultswim) behind the graffiti, muted, in YouTube's own player. **Next clip** changes the episode. While a video plays, the wall and the tag go see-through so you can watch it.
 - **Glitch** and **Glitter** switch those effects on and off, separately.
 
+## Install it on your Mac
+
+You need macOS 13 or later. Nothing else has to be installed first, except Apple's command line tools, which Git also uses. The Mac offers to install them if they are missing.
+
+1. Get the code once: `git clone https://github.com/chloeserranodeguzman/glitter-glitch`
+2. In that folder, double-click **Update Glitter Glitch**. It builds the app, puts it in Applications and opens it.
+
+To update later, double-click **Update Glitter Glitch** again. What you saved in the app stays, and so do your own code changes: the update stops if they clash. To install your own changes without getting anything from GitHub, run `./"Update Glitter Glitch.command" --local`.
+
+The video clips need the internet. The beat, your songs and the microphone do not.
+
+The app is a small window around this page. Its code is in `mac/App.swift`, and its icon is `mac/icon.png`.
+
 ## How it works
 
 | File | What it does |

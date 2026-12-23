@@ -1,0 +1,23 @@
+# Installs the Mac app on a clean Mac, opens it and puts a small picture of it in the log.
+# Mac time counts against the account's Actions allowance for private repositories, so this
+# runs only when the Mac app itself changes, or from the Actions tab.
+name: Mac app
+on:
+  workflow_dispatch:
+  push:
+    paths: ["mac/**", "*.command", ".github/workflows/mac-app.yml"]
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - run: NO_OPEN=1 "./Update Glitter Glitch.command" --local
+      - name: Open it
+        run: |
+          "/Applications/Glitter Glitch.app/Contents/MacOS/app" --check "$PWD/shot.png"
+          codesign --verify --strict "/Applications/Glitter Glitch.app"
+          sips -Z 900 -s format jpeg -s formatOptions 50 shot.png --out shot.jpg >/dev/null
+          echo "SHOT $(base64 < shot.jpg | tr -d '\n')"
