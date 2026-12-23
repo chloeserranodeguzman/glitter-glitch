@@ -148,20 +148,51 @@ const Visuals = (canvas) => {
     return { t, f, w, h };
   }
 
-  let W = 0, H = 0, quality = 1, paint, spare, scene, mine;
+  // If the device struggles, draw fewer pixels, and near the bottom fewer flakes. A cut that doesn't help is undone
+  // (the browser may simply be holding frames back), and quality climbs again once there is room for it.
+  const Pace = () => {
+    let level = 0, clock = 0, pace = .016, slow = 0, skip = 0, trial = null, hold = 0, up = 0, wait = 6;
+    return {
+      get level() { return level; },
+      pardon() { skip = 4; }, // the next frames are slow for another reason, like writing a new tag
+      tick(dt) { // seconds since the last frame
+        if (skip > 0 || dt > .5) { skip--; return; }
+        clock += dt; pace += (dt - pace) * .06;
+        if (trial) {
+          if (clock < trial.end) return;
+          if (pace > trial.pace * .88) { level = trial.level; hold = clock + 30; }
+          trial = null; slow = 0; return;
+        }
+        slow = dt > .03 ? slow + 1 : Math.max(0, slow - .5);
+        if (slow > 30 && level < 4 && clock > hold) {
+          trial = { level, pace, end: clock + 2 + pace * 40 }; level = Math.min(4, level + 2);
+          up = trial.end + wait; wait = Math.min(60, wait * 2);
+        } else if (level && pace < .019 && clock > up) { level--; up = clock + 3; }
+      },
+    };
+  };
+  const pace = Pace();
+
+  let W = 0, H = 0, paint, spare, scene, mine;
   function fit() {
-    const k = Math.min(1.5, window.devicePixelRatio || 1) * quality;
+    const k = Math.min(1.5, window.devicePixelRatio || 1) * .8 ** pace.level;
     const w = Math.max(2, Math.round(canvas.clientWidth * k)), h = Math.max(2, Math.round(canvas.clientHeight * k));
     if (w === W && h === H) return;
     W = canvas.width = w; H = canvas.height = h;
-    [paint, spare, scene, mine].forEach((o) => { if (o) { gl.deleteTexture(o.t); gl.deleteFramebuffer(o.f); } });
-    paint = target(w, h); spare = target(w, h); scene = target(w, h); mine = target(w, h);
+    const old = [paint, spare, scene, mine], keep = (from) => { // the paint moves over to the new size
+      const to = target(w, h);
+      if (from) { gl.disable(gl.BLEND); use(P.fade, to, [['paint', from.t]], { t: 0, push: 0, keep: 1 }); }
+      return to;
+    };
+    paint = keep(paint); mine = keep(mine); spare = target(w, h); scene = target(w, h);
+    old.forEach((o) => { if (o) { gl.deleteTexture(o.t); gl.deleteFramebuffer(o.f); } });
   }
 
   // The tag is written by hand in 2D: red is the paint, green the mist of overspray around it.
   // Every letter gets its own size, tilt and height, then come the crown, the underline and the runs.
   const tag = texture(), FONT = (s) => `${s}px Tag, cursive`;
   function write(word) {
+    pace.pardon();
     const TW = 2048, TH = 1024, c = document.createElement('canvas'); c.width = TW; c.height = TH;
     const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, TW, TH);
     let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, off = (n) => (rnd() - .5) * 2 * n;
@@ -262,7 +293,7 @@ const Visuals = (canvas) => {
     return to < parts;
   }
 
-  let sparkle = 1, clear = 0, open = false, flow = 0, glitch = 0, slow = 0, look = [0, 0];
+  let sparkle = 1, clear = 0, open = false, flow = 0, glitch = 0, last = 0, look = [0, 0];
   function use(prog, to, textures, numbers) {
     gl.useProgram(prog.p);
     gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.f : null); gl.viewport(0, 0, W, H);
@@ -282,9 +313,8 @@ const Visuals = (canvas) => {
     gl.disableVertexAttribArray(a); gl.disableVertexAttribArray(b); gl.disable(gl.BLEND);
   }
   function draw(t, dt, sound, mode, aim) { // mode: { glitch, glitter }, each true or false
-    // If the device struggles, draw fewer pixels
-    slow = dt > .03 ? slow + 1 : Math.max(0, slow - .5);
-    if (slow > 30 && quality > .45) { quality *= .8; slow = 0; if (air) air.ease(); }
+    const now = performance.now(); pace.tick((now - last) / 1000); last = now;
+    if (air) air.ease(pace.level > 2);
     fit();
     const { bass, mid, high, kick, beat, on } = sound;
     clear = Math.min(1, Math.max(0, clear + (open ? dt : -dt) * .8));

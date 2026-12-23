@@ -45,7 +45,7 @@ The lettering is [Sedgwick Ave Display](https://fonts.google.com/specimen/Sedgwi
 
 There is no build step. Run `npx http-server` in this folder, or put it on any static host.
 
-In a small window only the main buttons show, so there's room for the picture. Phones and older laptops get fewer pixels and fewer flakes when they fall behind, so it keeps moving smoothly. If your device asks for reduced motion, no video loads and nothing moves until you press something.
+In a small window only the main buttons show, so there's room for the picture. Phones and older laptops get fewer pixels and fewer flakes when they fall behind, and get them back when they catch up. If your device asks for reduced motion, no video loads and nothing moves until you press something.
 
 ## Use it with your own music
 

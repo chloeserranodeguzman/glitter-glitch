@@ -115,8 +115,7 @@ const Air = (gl, canvas) => {
         toss((x - .5) * TALL * wide, (y - .5) * TALL, .1, Math.cos(a) * v, Math.sin(a) * v + .7, .5 + Math.random() * 4, c, .9 + Math.random() * 1.2);
       }
     },
-    ease() { easy = true; }, // the device is struggling: fewer flakes, no focus blur
-    get eased() { return easy; },
+    ease(yes) { easy = yes; }, // the device is struggling: fewer flakes, no focus blur
     draw(W, H, t, dt, { bass, high }, look) {
       renderer.resetState();
       if (near.width !== W || near.height !== H) {
