@@ -24,9 +24,19 @@
     if (parent !== window) parent.postMessage({ app: 'glitter-glitch', source: Sound.source }, '*');
     run();
   }
-  const attempt = async (f, sorry) => { try { await f(); } catch (e) { Sound.stop(); say(sorry); } refresh(); };
+  let tries = 0;
+  const attempt = async (f, sorry) => {
+    const mine = ++tries;
+    try { await f(); } catch (e) {
+      if (mine !== tries) return; // something else was started since: leave it playing
+      Sound.stop(); say(sorry.call ? sorry(e) : sorry);
+    }
+    refresh();
+  };
   beat.addEventListener('click', () => attempt(async () => { if (Sound.source === 'none') await Sound.beat(); else Sound.stop(); }, 'The beat couldn’t start. Try once more.'));
-  mic.addEventListener('click', () => attempt(async () => { if (Sound.source === 'mic') Sound.stop(); else await Sound.mic(); }, 'The microphone is off. Allow it in your browser to use it.'));
+  mic.addEventListener('click', () => attempt(async () => { if (Sound.source === 'mic') Sound.stop(); else await Sound.mic(); }, (e) => e.name === 'NotFoundError' ? 'No microphone found. Plug one in and try again.'
+    : e.name === 'NotAllowedError' ? 'The microphone is blocked here. Allow it in your browser’s site settings, or open this page in Chrome or Safari.'
+    : 'The microphone couldn’t start. Another app may be using it.'));
   $('#song').addEventListener('change', (e) => {
     const file = e.target.files[0]; e.target.value = '';
     if (file) attempt(() => Sound.song(file, () => { Sound.stop(); refresh(); }), 'That file wouldn’t play. Try an MP3, M4A or WAV.');
