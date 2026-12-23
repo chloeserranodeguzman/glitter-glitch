@@ -83,7 +83,7 @@ const Visuals = (canvas) => {
           c+=texture2D(glow,v).rgb*sparkle*1.1;gl_FragColor=vec4(c,solid);return;
         }
         vec2 near=(v-hand)*vec2(wide,1.);
-        c+=glitter(p+t*.12,11.,1.)*exp(-dot(near,near)*22.)*force*2.2;
+        c+=glitter(p+t*.12,11.,1.)*exp(-dot(near,near)*80.)*force*2.2;
         // Loose glitter in the air
         c+=glitter(p*(1.-.05*bass)+9.,6.,.4+.35*high)*(.6+.6*high);
         gl_FragColor=vec4(c,solid);
@@ -94,7 +94,7 @@ const Visuals = (canvas) => {
         float wide=size.x/size.y;vec2 d=(v-.5)*vec2(min(wide,1.6),1.);float r=dot(d,d);
         vec2 u=.5+(v-.5)*(.9+(.17+.07*bass)*r);
         // A bubble in the lens under the visitor's finger
-        vec2 near=(v-hand)*vec2(wide,1.);float bubble=exp(-dot(near,near)*26.)*force;
+        vec2 near=(v-hand)*vec2(wide,1.);float bubble=exp(-dot(near,near)*90.)*force;
         u-=(v-hand)*bubble*.32;
         // Glitch: rows and blocks slip sideways for a few frames at a time. Things move, they do not flash.
         float tick=floor(t*9.);
@@ -304,7 +304,7 @@ const Visuals = (canvas) => {
     });
     doodles = doodles.filter((d) => scribble(d, dt));
     drips = drips.filter((d) => (d.left -= dt) > 0);
-    drips.forEach((d) => { for (let k = 0; k < 3; k++) { d.y -= d.v * dt / 3; dot(d.x, d.y, (d.own ? .011 : .006) + .004 * d.left, d.c, .85, d.own ? own : list); } });
+    drips.forEach((d) => { for (let k = 0; k < 3; k++) { d.y -= d.v * dt / 3; dot(d.x, d.y, (d.own ? .007 : .006) + .004 * d.left, d.c, .85, d.own ? own : list); } });
 
     const layer = (from, dots, push, keep) => { // fade what was there, then add this frame's dots
       gl.disable(gl.BLEND);
@@ -329,12 +329,12 @@ const Visuals = (canvas) => {
   };
   function spray(x, y, burst) {
     const [X, Y] = under(x, y), a = INKS[Math.floor(ink) % 5], b = INKS[(Math.floor(ink) + 1) % 5], f = ink % 1;
-    const c = a.map((v, i) => v + (b[i] - v) * f), size = burst ? .17 : .085;
+    const c = a.map((v, i) => v + (b[i] - v) * f), size = burst ? .085 : .042;
     ink += .012; // the colour drifts as you go
     dot(X, Y, size, c, .6, own); dot(X, Y, size * .6, c, .9, own);
     for (let i = 0; i < (burst ? 70 : 12); i++) {
       const n = Math.random() * 6.283, d = size * (.4 + Math.random() * (burst ? .9 : .55));
-      dot(X + Math.cos(n) * d * H / W, Y + Math.sin(n) * d, .005 + Math.random() * .012, c, .9, own);
+      dot(X + Math.cos(n) * d * H / W, Y + Math.sin(n) * d, .003 + Math.random() * .006, c, .9, own);
     }
     if (air && sparkle > .5) air.toss(X, Y, c, burst ? 70 : 3);
     if (Math.random() < (burst ? 1 : .09)) for (let i = 0; i < (burst ? 4 : 1); i++) drips.push({ own: true, x: X + (Math.random() - .5) * size * .7 * H / W, y: Y, v: .1 + Math.random() * .2, left: .7 + Math.random() * 1.3, c });
