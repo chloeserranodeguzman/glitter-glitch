@@ -11,26 +11,43 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(-
 #credit[hidden]{display:none}
 #credit button{white-space:nowrap}
 #credit a{padding:6px 10px;color:#fff;background:var(--ink)}
-#panel{position:fixed;left:50%;bottom:12px;translate:-50% 0;width:max-content;max-width:calc(100% - 20px);margin:0;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:8px;background:#c9c6dc;border:2px solid;border-color:#fff #6f6b8a #6f6b8a #fff}
-button,.button,.tag{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;font:inherit;color:inherit;background:var(--ice);border:2px solid;border-color:#fff #6f6b8a #6f6b8a #fff;border-radius:0;cursor:pointer}
-button:active,.button:active,[aria-pressed=true]{border-color:#6f6b8a #fff #fff #6f6b8a}
-#beat{background:var(--pink)}
+#panel{position:fixed;left:50%;bottom:12px;translate:-50% 0;width:max-content;max-width:calc(100% - 20px);margin:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;padding:8px}
+/* Stickers: a white edge, and slapped on a little crooked */
+button,.button,.tag{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 10px;font:inherit;font-size:13px;color:inherit;background:var(--ice);border:3px solid #fff;border-radius:14px;box-shadow:0 4px 10px #0009;rotate:-2deg;cursor:pointer}
+#panel>:nth-child(even){rotate:1.8deg}
+#panel>:nth-child(3n){rotate:-1deg}
+:is(button,.button):active{translate:0 2px;box-shadow:0 1px 4px #0009}
+#beat{min-height:68px;padding:0 34px;font-size:21px;background:var(--pink)}
+/* The picture has the screen to itself when nobody is using the controls */
+#panel,#credit{transition:opacity .5s}
+.idle:not(:has(:is(#panel,#credit) :focus-visible)) :is(#panel,#credit):not(:hover){opacity:0;pointer-events:none}
 /* A little light on each switch, so on and off don't depend on telling green from blue */
 :is(#video,#glitch,#glitter)::before{content:"";flex:none;width:10px;height:10px;border:2px solid var(--ink)}
 :is(#video,#glitch,#glitter)[aria-pressed=true]::before{background:var(--ink)}
 [aria-pressed=true],#beat[aria-pressed=true]{background:var(--lime)}
 .button input{position:absolute;opacity:0;width:1px;height:1px}
 .tag{cursor:text}
-.tag input{width:11.5em;height:30px;padding:0 6px;font:inherit;font-size:16px;color:inherit;text-transform:uppercase;background:#fff;border:2px solid;border-color:#6f6b8a #fff #fff #6f6b8a;border-radius:0}
+.tag input{width:9.5em;height:30px;padding:0 6px;font:inherit;font-size:16px;color:inherit;text-transform:uppercase;background:#fff;border:0;border-radius:6px}
 :focus-visible,.button:focus-within{outline:3px solid var(--ink);outline-offset:-5px}
-#hint,#note{position:fixed;left:50%;top:72px;translate:-50% 0;margin:0;padding:6px 12px;max-width:calc(100% - 24px);background:var(--ink);color:#fff;pointer-events:none;transition:opacity .4s}
+#hint,#note{position:fixed;left:50%;top:120px;translate:-50% 0;margin:0;padding:6px 12px;max-width:calc(100% - 24px);background:var(--ink);color:#fff;pointer-events:none;transition:opacity .4s}
 #note{top:auto;bottom:140px;background:var(--lime);color:var(--ink)}
 #note:empty,.sprayed #hint{opacity:0}
-/* On a phone: sound on the first row, your tag on the second, switches on the third */
-@media(max-width:560px){button,.button,.tag{padding:0 6px;font-size:13px;gap:6px}#credit button{padding:0 12px}#note{bottom:180px}
+/* What a camcorder shows while it films */
+#rec{position:fixed;inset:76px 24px 128px;pointer-events:none;color:#fff;font:700 20px ui-monospace,Menlo,monospace;text-shadow:0 0 6px #000,0 1px 2px #000}
+#rec i{position:absolute;left:0;top:0;width:46px;height:46px;border:solid #fff;border-width:3px 0 0 3px;filter:drop-shadow(0 0 3px #000)}
+#rec i:nth-child(2){left:auto;right:0;rotate:90deg}
+#rec i:nth-child(3){left:auto;top:auto;right:0;bottom:0;rotate:180deg}
+#rec i:nth-child(4){top:auto;bottom:0;rotate:270deg}
+#rec b{position:absolute;left:22px;top:18px}
+#rec b::before{content:"";display:inline-block;width:14px;height:14px;margin-right:9px;border-radius:50%;background:#ff2b3d;animation:rec 1.4s steps(2) infinite}
+#clock{position:absolute;right:22px;top:18px}
+@keyframes rec{50%{opacity:.15}}
+@media(prefers-reduced-motion:reduce){#rec b::before{animation:none}}
+/* On a phone: the beat on the first row, other sound on the second, your tag on the third, switches on the fourth */
+@media(max-width:560px){button,.button,.tag{padding:0 6px;font-size:13px;gap:6px}#credit button{padding:0 12px}#note{bottom:270px}#rec{inset:72px 10px 262px}
 #panel{display:grid;grid-template-columns:repeat(12,1fr);width:calc(100% - 20px)}#panel>*{justify-content:center;text-align:center}
-#beat,.button,#mic{grid-column:span 4}#panel>.tag{grid-column:1/-1;padding:0 8px 0 12px}.tag input{flex:1}
+#beat{grid-column:1/-1;min-height:60px}.button,#mic{grid-column:span 6}#panel>.tag{grid-column:1/-1;padding:0 8px 0 12px}.tag input{flex:1}
 #video,#glitch,#glitter,#full{grid-column:span 3}#panel:has(#full[hidden]) :is(#video,#glitch,#glitter){grid-column:span 4}}
 /* In a small window only the essentials stay, so there is a picture left to look at */
-@media(max-height:440px){#hint,#panel>:not(#beat,#full,#note){display:none}#panel{padding:5px}#note{bottom:80px}}
+@media(max-height:440px){#hint,#rec,#panel>:not(#beat,#full,#note){display:none}#beat{min-height:44px;padding:0 14px;font-size:14px}#panel{padding:5px}#note{bottom:80px}}
 

@@ -66,6 +66,16 @@
     Sound.levels({ bass: d.bass, mid: d.mid, high: d.high }, performance.now()); run();
   });
 
+  // The controls step aside after three seconds without a move, a tap or a key. style.css keeps them while the keyboard or the mouse is on them.
+  let rest = 0;
+  const wake = () => { document.body.classList.remove('idle'); clearTimeout(rest); rest = setTimeout(() => document.body.classList.add('idle'), 3000); };
+  ['pointermove', 'pointerdown', 'keydown', 'focusin'].forEach((k) => addEventListener(k, wake, { passive: true }));
+  wake();
+
+  // The clock of the camcorder. It is only a picture: nothing is recorded.
+  const two = (n) => String(Math.floor(n)).padStart(2, '0');
+  setInterval(() => { const s = performance.now() / 1000; $('#clock').textContent = `${two(s / 3600)}:${two(s / 60 % 60)}:${two(s % 60)}`; }, 1000);
+
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; // then nothing moves until someone asks for it
   let going = false, last = 0, t = 0;
   function frame(now) {
