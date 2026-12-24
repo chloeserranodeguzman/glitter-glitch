@@ -1,0 +1,37 @@
+# Glitter Glitch
+
+A music visualizer in plain JavaScript, WebGL and three.js, with no build step. Live at https://chloeserranodeguzman.github.io/glitter-glitch/. **Pushing to `main` publishes it.** This repository is public.
+
+The README's "How it works" table says what each file does.
+
+## Run it
+
+`npx http-server`, then open the address it prints. There are no automatic tests. After a change, look at the page:
+
+- with **Play the beat**, and with a file of your own
+- in a small window, where only the main buttons show
+- with reduced motion on: no video, and a still picture until something is pressed
+- inside the portfolio, if messages between the two pages changed
+
+## Never
+
+- Upload or record sound. Files and the microphone stay on the device.
+- Change the messages described under "Use it with your own music" without changing the portfolio too. It depends on them.
+- Put anything private in this repository.
+
+## How code is written here
+
+1. **One job per file.** `audio.js` turns sound into levels, `visuals.js` and `air.js` draw them, and `app.js` handles buttons. Drawing code never reads the sound directly.
+2. **Each value lives in one place.** Search before adding a number or colour that may already exist.
+3. **A calculation that could go wrong unseen gets a test**, such as finding the beat. Looks are checked by eye.
+4. **It must keep up on a phone.** Quality drops when frames are late. Don't get around that.
+
+## Before a push
+
+`sh .githooks/check` runs everything that has to pass. For now that is only that every script can be read. It also runs by itself before each push once this has been done in a copy of the project:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+If it fails, fix the cause. Don't push with `--no-verify`, and don't loosen a test to make it pass.

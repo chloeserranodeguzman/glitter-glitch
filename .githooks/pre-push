@@ -1,0 +1,23 @@
+#!/bin/sh
+# Runs this project's tests before every push, and stops the push if one fails.
+# Turn it on once in each copy of the project: git config core.hooksPath .githooks
+# The tests see the files as they are in this folder, so commit everything you mean to push.
+
+# Deleting a branch sends no code, so there is nothing to test.
+sends=no
+while read -r _ sha _ _; do
+  case "$sha" in *[!0]*) sends=yes ;; esac
+done
+[ "$sends" = yes ] || exit 0
+
+# Git sets these for a hook, and they would point tests that use Git at this repository.
+unset $(git rev-parse --local-env-vars)
+# Apps that push for you may not know where Homebrew keeps its tools.
+PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"; export PATH
+
+echo "Testing before the push..."
+if ! sh .githooks/check; then
+  echo
+  echo "Not pushed: the check above failed. Fix it and push again."
+  exit 1
+fi

@@ -38,7 +38,7 @@ inside="$built/Contents/Resources"
 mkdir -p "$built/Contents/MacOS" "$inside/app"
 
 # Only the files Git knows about, without the ones that are not part of the page.
-git ls-files -z -- ':!mac' ':!.github' ':!*.command' ':!README.md' | while IFS= read -r -d '' file; do
+git ls-files -z -- ':!mac' ':!.github' ':!*.command' ':!README.md' ':!CLAUDE.md' ':!.githooks' | while IFS= read -r -d '' file; do
   mkdir -p "$inside/app/$(dirname "$file")"
   cp "$file" "$inside/app/$file"
 done
