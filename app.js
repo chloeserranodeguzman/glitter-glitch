@@ -69,6 +69,11 @@
   // The controls step aside after three seconds without a move, a tap or a key. style.css keeps them while the keyboard or the mouse is on them.
   let rest = 0;
   const wake = () => { document.body.classList.remove('idle'); clearTimeout(rest); rest = setTimeout(() => document.body.classList.add('idle'), 3000); };
+  // A tap that brings the controls back must not press the one that was hidden under the finger.
+  let blind = false;
+  addEventListener('pointerdown', () => { blind = document.body.classList.contains('idle'); }, true);
+  addEventListener('keydown', () => { blind = false; }, true);
+  ['mousedown', 'click'].forEach((k) => addEventListener(k, (e) => { if (blind && e.target.closest('#panel,#credit')) { e.preventDefault(); e.stopPropagation(); } }, true));
   ['pointermove', 'pointerdown', 'keydown', 'focusin'].forEach((k) => addEventListener(k, wake, { passive: true }));
   wake();
 

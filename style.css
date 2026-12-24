@@ -20,16 +20,18 @@ button,.button,.tag{display:inline-flex;align-items:center;gap:8px;min-height:44
 #beat{min-height:68px;padding:0 34px;font-size:21px;background:var(--pink)}
 /* The picture has the screen to itself when nobody is using the controls */
 #panel,#credit{transition:opacity .5s}
-.idle:not(:has(:is(#panel,#credit) :focus-visible)) :is(#panel,#credit):not(:hover){opacity:0;pointer-events:none}
+.idle:not(:has(:is(#panel,#credit) :focus-visible)) :is(#panel,#credit){opacity:0;pointer-events:none}
+/* A finger leaves :hover behind on what it tapped last, so only a real pointer keeps them */
+@media(hover:hover){.idle :is(#panel,#credit):hover{opacity:1!important;pointer-events:auto!important}}
 /* A little light on each switch, so on and off don't depend on telling green from blue */
 :is(#video,#glitch,#glitter)::before{content:"";flex:none;width:10px;height:10px;border:2px solid var(--ink)}
 :is(#video,#glitch,#glitter)[aria-pressed=true]::before{background:var(--ink)}
 [aria-pressed=true],#beat[aria-pressed=true]{background:var(--lime)}
 .button input{position:absolute;opacity:0;width:1px;height:1px}
 .tag{cursor:text}
-.tag input{width:9.5em;height:30px;padding:0 6px;font:inherit;font-size:16px;color:inherit;text-transform:uppercase;background:#fff;border:0;border-radius:6px}
-:focus-visible,.button:focus-within{outline:3px solid var(--ink);outline-offset:-5px}
-#hint,#note{position:fixed;left:50%;top:120px;translate:-50% 0;margin:0;padding:6px 12px;max-width:calc(100% - 24px);background:var(--ink);color:#fff;pointer-events:none;transition:opacity .4s}
+.tag input{width:11.5em;height:30px;padding:0 6px;font:inherit;font-size:16px;color:inherit;text-transform:uppercase;background:#fff;border:0;border-radius:6px}
+:focus-visible,.button:focus-within{outline:3px solid var(--ink);outline-offset:-5px}#credit a:focus-visible{outline-color:#fff}
+#hint,#note{position:fixed;left:50%;top:88px;translate:-50% 0;margin:0;padding:6px 12px;max-width:calc(100% - 24px);background:var(--ink);color:#fff;pointer-events:none;transition:opacity .4s}
 #note{top:auto;bottom:140px;background:var(--lime);color:var(--ink)}
 #note:empty,.sprayed #hint{opacity:0}
 /* What a camcorder shows while it films */
@@ -44,7 +46,7 @@ button,.button,.tag{display:inline-flex;align-items:center;gap:8px;min-height:44
 @keyframes rec{50%{opacity:.15}}
 @media(prefers-reduced-motion:reduce){#rec b::before{animation:none}}
 /* On a phone: the beat on the first row, other sound on the second, your tag on the third, switches on the fourth */
-@media(max-width:560px){button,.button,.tag{padding:0 6px;font-size:13px;gap:6px}#credit button{padding:0 12px}#note{bottom:270px}#rec{inset:72px 10px 262px}
+@media(max-width:560px){button,.button,.tag{padding:0 6px;font-size:13px;gap:6px}#credit button{padding:0 12px}#hint{top:120px}#note{bottom:270px}#rec{inset:72px 10px 262px}
 #panel{display:grid;grid-template-columns:repeat(12,1fr);width:calc(100% - 20px)}#panel>*{justify-content:center;text-align:center}
 #beat{grid-column:1/-1;min-height:60px}.button,#mic{grid-column:span 6}#panel>.tag{grid-column:1/-1;padding:0 8px 0 12px}.tag input{flex:1}
 #video,#glitch,#glitter,#full{grid-column:span 3}#panel:has(#full[hidden]) :is(#video,#glitch,#glitter){grid-column:span 4}}
