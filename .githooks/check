@@ -1,0 +1,11 @@
+#!/bin/sh
+# What has to pass before a push. Run it by hand with: sh .githooks/check
+need() { command -v "$1" >/dev/null || { echo "$1 is missing. $2"; exit 1; }; }
+need node "Install it from https://nodejs.org."
+
+# There are no tests here yet. This only catches code a browser could not read.
+bad=0
+for file in $(git ls-files '*.js'); do
+  node --check "$file" || bad=1
+done
+exit $bad
