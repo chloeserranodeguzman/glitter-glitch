@@ -33,6 +33,7 @@ The app is a small window around this page. Its code is in `mac/App.swift`, and 
 
 | File | What it does |
 | --- | --- |
+| `rules.js` | What is worked out before anything is drawn or played: messages, line breaks in a tag, keeping pace on a slow device, and finding the beat |
 | `audio.js` | Synthesizes the beat, and turns any sound into bass, mid, high and kick |
 | `visuals.js` | WebGL. One pass remembers the paint and lets it drip, one draws the wall, tag and glitter, one glitches the picture and bends it through the lens |
 | `air.js` | The 3D glitter: flakes, focus and glow, drawn with three.js between the wall and the lens |
@@ -45,7 +46,7 @@ The app is a small window around this page. Its code is in `mac/App.swift`, and 
 
 The lettering is [Sedgwick Ave Display](https://fonts.google.com/specimen/Sedgwick+Ave+Display), a graffiti handstyle by Pedro Vergani and Kevin Burke. Its licence, the SIL Open Font License, allows paid work such as gigs, videos and merch. The one thing it forbids is selling the font file by itself. The licence is in `fonts/OFL.txt`.
 
-There is no build step. Run `npx http-server` in this folder, or put it on any static host.
+There is no build step. `npm ci` once and then `npm test` runs the tests, which the page itself doesn't need. Run `npx http-server` in this folder, or put it on any static host.
 
 In a small window only the main buttons show, so there's room for the picture. Phones and older laptops get fewer pixels and fewer flakes when they fall behind, and get them back when they catch up. If your device asks for reduced motion, no video loads and the wall is a still picture until you press something.
 

@@ -1,0 +1,145 @@
+// Opens Glitter Glitch in Chrome at laptop and phone size and does what a visitor does. Any error or missing file fails.
+// YouTube, Google Fonts and the microphone are stand-ins, so the tests need no internet and no permission.
+import { after, before, describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { chromium } from 'playwright-core';
+import { serve } from './server.mjs';
+
+const SIZES = {
+  laptop: { viewport: { width: 1280, height: 800 } },
+  phone: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
+};
+let site, browser;
+before(async () => { site = await serve(); browser = await chromium.launch({ channel: 'chrome', args: ['--mute-audio'] }); });
+after(async () => { await browser?.close(); site?.close(); });
+
+async function context(size, options) {
+  const it = await browser.newContext({ ...SIZES[size], ...options });
+  await it.route('https://fonts.googleapis.com/**', (route) => route.fulfill({ contentType: 'text/css', body: '' }));
+  await it.route('https://www.youtube-nocookie.com/**', (route) => route.fulfill({ contentType: 'text/html', body: '<!DOCTYPE html><title>Clip</title>' }));
+  return it;
+}
+async function open(size, { mic, ...options } = {}) { // mic: what the browser answers when the page asks for the microphone
+  const it = await context(size, options), page = await it.newPage(), wrong = [];
+  page.setDefaultTimeout(8000);
+  page.on('console', (m) => { if (m.type() === 'error') wrong.push(m.text()); });
+  page.on('pageerror', (e) => wrong.push(`${e}`));
+  page.on('response', (r) => { if (r.status() >= 400) wrong.push(`${r.status()} ${r.url()}`); });
+  if (mic) await page.addInitScript((answer) => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      if (answer !== 'allowed') throw new DOMException('', answer);
+      const ctx = new AudioContext(), tone = ctx.createOscillator(), out = ctx.createMediaStreamDestination(); tone.connect(out); tone.start(); return out.stream;
+    };
+  }, mic);
+  await page.goto(site.address);
+  await page.waitForFunction(() => document.querySelector('#stage').width > 300); // app.js has started
+  return { page, context: it, wrong };
+}
+const press = async (page, what) => { // the controls step aside when nobody moves, so move first
+  await page.mouse.move(300 + Math.random() * 50, 300); await page.locator(what).click();
+};
+const source = (page) => page.evaluate(() => Sound.source);
+const pressed = (page, what) => page.locator(what).getAttribute('aria-pressed');
+const picture = async (page) => (await page.screenshot({ clip: { x: 60, y: 200, width: 260, height: 260 } })).toString('base64');
+
+function song(seconds = 1) { // a WAV file with a tone
+  const n = 8000 * seconds, wav = Buffer.alloc(44 + n * 2);
+  wav.write('RIFF', 0); wav.writeUInt32LE(36 + n * 2, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(16000, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) wav.writeInt16LE(Math.sin(i / 4) * 9000, 44 + i * 2);
+  return { name: 'song.wav', mimeType: 'audio/wav', buffer: wav };
+}
+
+for (const size of Object.keys(SIZES)) describe(size, () => {
+  test('the beat plays, the picture moves and the visuals hear it', async () => {
+    const { page, context, wrong } = await open(size);
+    await press(page, '#beat');
+    await page.waitForFunction(() => Sound.source === 'beat' && Sound.read(performance.now()).bass > .1);
+    assert.equal(await page.locator('#beat').textContent(), 'Stop the beat');
+    const before = await picture(page); await page.waitForTimeout(300);
+    assert.notEqual(await picture(page), before);
+    await press(page, '#beat');
+    assert.equal(await source(page), 'none');
+    assert.deepEqual(wrong, []);
+    await context.close();
+  });
+
+  test('a song of your own plays, and a file that isn’t one gets a clear message', async () => {
+    const { page, context } = await open(size);
+    await page.locator('#song').setInputFiles(song());
+    await page.waitForFunction(() => Sound.source === 'song');
+    await page.waitForFunction(() => Sound.source === 'none'); // it ended
+    await page.locator('#song').setInputFiles({ name: 'song.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('not a song') });
+    await page.locator('#note', { hasText: 'That file wouldn’t play' }).waitFor();
+    assert.equal(await source(page), 'none');
+    await context.close();
+  });
+
+  test('the switches, the tag, the spray and the clips', async () => {
+    const { page, context, wrong } = await open(size);
+    for (const k of ['#glitch', '#glitter']) {
+      assert.equal(await pressed(page, k), 'true');
+      await press(page, k); assert.equal(await pressed(page, k), 'false');
+      await press(page, k); assert.equal(await pressed(page, k), 'true');
+    }
+    const clip = () => page.locator('#clip iframe').getAttribute('src'), first = await clip();
+    await press(page, '#next');
+    assert.notEqual(await clip(), first);
+    assert.match(await page.locator('#credit a').textContent(), /Adult Swim/);
+    await press(page, '#video');
+    assert.equal(await page.locator('#clip iframe').count(), 0);
+    assert.ok(!await page.locator('#credit').isVisible());
+    await page.locator('#tag').fill('HELLO');
+    await page.mouse.move(80, 300); await page.mouse.down(); await page.mouse.move(280, 420, { steps: 8 }); await page.mouse.up();
+    assert.ok(await page.evaluate(() => document.body.classList.contains('sprayed')));
+    assert.deepEqual(wrong, []);
+    await context.close();
+  });
+
+  test('nothing moves with less motion, until something is pressed', async () => {
+    const { page, context, wrong } = await open(size, { reducedMotion: 'reduce' });
+    await page.waitForTimeout(400);
+    assert.equal(await page.locator('#clip iframe').count(), 0, 'no clip');
+    const still = await picture(page); await page.waitForTimeout(400);
+    assert.equal(await picture(page), still);
+    await page.locator('#tag').fill('OTHER'); await page.waitForTimeout(400);
+    const other = await picture(page);
+    assert.notEqual(other, still, 'a new tag is drawn');
+    await press(page, '#beat'); await page.waitForTimeout(400);
+    assert.notEqual(await picture(page), other);
+    assert.deepEqual(wrong, []);
+    await context.close();
+  });
+});
+
+for (const [answer, says] of [['allowed', null], ['NotAllowedError', 'The microphone is blocked here'], ['NotFoundError', 'No microphone found']]) test(`the microphone: ${answer}`, async () => {
+  const { page, context, wrong } = await open('laptop', { mic: answer });
+  await press(page, '#mic');
+  if (says) await page.locator('#note', { hasText: says }).waitFor(); else await page.waitForFunction(() => Sound.source === 'mic');
+  assert.equal(await pressed(page, '#mic'), `${!says}`);
+  assert.deepEqual(wrong, []);
+  await context.close();
+});
+
+test('inside another page: it follows the levels, says what plays, and stops when asked', async () => {
+  const it = await context('laptop'), page = await it.newPage();
+  page.setDefaultTimeout(8000);
+  // A page of its own, on another port and so another origin, as on the website
+  const outer = createServer((_, res) => res.writeHead(200, { 'content-type': 'text/html' }).end(`<!DOCTYPE html><iframe src="${site.address}" allow="autoplay; microphone; fullscreen; encrypted-media" width="900" height="600"></iframe>`));
+  await new Promise((done) => outer.listen(0, '127.0.0.1', done));
+  await page.addInitScript(() => { window.heard = []; addEventListener('message', (e) => heard.push(e.data)); });
+  await page.goto(`http://127.0.0.1:${outer.address().port}/`);
+  const inside = page.frames().find((f) => f.url().startsWith(site.address));
+  await inside.waitForFunction(() => document.querySelector('#stage')?.width > 300);
+  const send = (data) => page.evaluate((d) => document.querySelector('iframe').contentWindow.postMessage({ app: 'glitter-glitch', ...d }, '*'), data);
+  await send({ bass: .9, mid: .5, high: .4 });
+  await inside.waitForFunction(() => { const s = Sound.read(performance.now()); return s.on && s.bass > .3; });
+  await page.mouse.move(400, 300);
+  await inside.locator('#beat').click();
+  await page.waitForFunction(() => heard.some((d) => d.app === 'glitter-glitch' && d.source === 'beat'));
+  await send({ stop: true });
+  await page.waitForFunction(() => heard.at(-1).source === 'none');
+  assert.equal(await inside.evaluate(() => Sound.source), 'none');
+  await it.close(); outer.closeAllConnections(); outer.close();
+});

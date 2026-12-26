@@ -6,7 +6,7 @@ The README's "How it works" table says what each file does.
 
 ## Run it
 
-`npx http-server`, then open the address it prints. There are no automatic tests. After a change, look at the page:
+`npx http-server`, then open the address it prints. `npm test` checks the rules, with a coverage floor, and does what a visitor does in Chrome at laptop and phone size. Run `npm ci` once to get its tools. After a change, look at the page:
 
 - with **Play the beat**, and with a file of your own
 - in a small window, where only the main buttons show
@@ -21,7 +21,7 @@ The README's "How it works" table says what each file does.
 
 ## How code is written here
 
-1. **One job per file.** `audio.js` turns sound into levels, `visuals.js` and `air.js` draw them, and `app.js` handles buttons. Drawing code never reads the sound directly.
+1. **One job per file.** `rules.js` works things out, `audio.js` turns sound into levels, `visuals.js` and `air.js` draw them, and `app.js` handles buttons. Drawing code never reads the sound directly.
 2. **Each value lives in one place.** Search before adding a number or colour that may already exist.
 3. **A calculation that could go wrong unseen gets a test**, such as finding the beat. Looks are checked by eye.
 4. **It must keep up on a phone.** Quality drops when frames are late. Don't get around that.

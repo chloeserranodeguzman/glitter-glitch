@@ -1,0 +1,17 @@
+# The same tests as before each push, on a clean computer. Runs only when started from the Actions tab.
+name: Tests
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest # has Google Chrome
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
