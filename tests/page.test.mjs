@@ -22,12 +22,23 @@ async function until(ask, what) {
   }
 }
 
+// A broken page must not hold up every other check on this Mac. A test that fails never closes its window, so after
+// three of those the rest fails at once. And whatever happens, it all ends after five minutes.
+const left = new Set();
+async function fresh(options) { // a new, empty browser window
+  if (left.size > 2) throw new Error('Three tests before this one failed, so this one was not tried.');
+  const context = await browser.newContext(options);
+  left.add(context); context.on('close', () => left.delete(context));
+  return context;
+}
+setTimeout(() => { console.error('Failed: the browser tests took more than five minutes, so they were stopped.'); process.exit(1); }, 5 * 60_000).unref();
+
 let site, browser;
 before(async () => { site = await serve(); browser = await chromium.launch({ channel: 'chrome', args: ['--mute-audio'] }); });
 after(async () => { await browser?.close(); site?.close(); });
 
 async function context(size, options) {
-  const it = await browser.newContext({ ...SIZES[size], ...options });
+  const it = await fresh({ ...SIZES[size], ...options });
   await it.route('https://fonts.googleapis.com/**', (route) => route.fulfill({ contentType: 'text/css', body: '' }));
   await it.route('https://www.youtube-nocookie.com/**', (route) => route.fulfill({ contentType: 'text/html', body: '<!DOCTYPE html><title>Clip</title>' }));
   return it;
@@ -141,11 +152,12 @@ for (const [answer, says] of [['allowed', null], ['NotAllowedError', 'The microp
   await context.close();
 });
 
-test('inside another page: it follows the levels, says what plays, and stops when asked', async () => {
+test('inside another page: it follows the levels, says what plays, and stops when asked', async (t) => {
   const it = await context('laptop'), page = await it.newPage();
   page.setDefaultTimeout(60_000);
   // A page of its own, on another port and so another origin, as on the website
   const outer = createServer((_, res) => res.writeHead(200, { 'content-type': 'text/html' }).end(`<!DOCTYPE html><iframe src="${site.address}" allow="autoplay; microphone; fullscreen; encrypted-media" width="900" height="600"></iframe>`));
+  t.after(() => { outer.closeAllConnections(); outer.close(); }); // also when this test fails: an open server keeps the tests from ending
   await new Promise((done) => outer.listen(0, '127.0.0.1', done));
   await page.addInitScript(() => { window.heard = []; addEventListener('message', (e) => heard.push(e.data)); });
   await page.goto(`http://127.0.0.1:${outer.address().port}/`);
@@ -160,5 +172,5 @@ test('inside another page: it follows the levels, says what plays, and stops whe
   await send({ stop: true });
   await page.waitForFunction(() => heard.at(-1).source === 'none');
   assert.equal(await inside.evaluate(() => Sound.source), 'none');
-  await it.close(); outer.closeAllConnections(); outer.close();
+  await it.close();
 });
