@@ -1,0 +1,23 @@
+#!/bin/sh
+# Shows on GitHub that a commit passed this Mac's check, as "Mac check" on its pull request.
+#   sh .githooks/tell-github <commit> [address of the repository]
+# The hook before a push starts it by itself. Run it by hand for a commit made on GitHub, such as
+# "Update branch": git fetch first. It tests the commit if that has not been done, and tells nothing if it fails.
+# This file is the same in every project. Change it in dj-daddy first, then copy it.
+cd "$(dirname "$0")/.." || exit 1
+unset $(git rev-parse --local-env-vars)
+sha=$(git rev-parse --verify --quiet "${1:-HEAD}^{commit}") || { echo "There is no commit ${1:-HEAD}."; exit 1; }
+repo=$(echo "${2:-$(git remote get-url origin)}" | sed -nE 's#^(https://([^/@]*@)?|git@|ssh://git@)github\.com[:/]([^/]+/[^/]+)$#\3#p' | sed 's/\.git$//')
+[ -n "$repo" ] || { echo "This is not a repository on GitHub."; exit 0; }
+command -v gh >/dev/null || { echo "gh is missing. Run: brew install gh"; exit 1; }
+[ "${JUST_TESTED:-}" = yes ] || sh .githooks/run-check "$sha" || exit 1 # The hook has just done it.
+
+# The hook runs before the commit arrives on GitHub, so try again for two minutes.
+tries=${TELL_TRIES:-40}
+while [ "$tries" -gt 0 ]; do
+  gh api --silent "repos/$repo/statuses/$sha" -f state=success -f context="Mac check" -f description="Every test passed on the Mac" 2>/dev/null && { echo "GitHub knows."; exit 0; }
+  tries=$((tries - 1))
+  [ "$tries" -eq 0 ] || sleep 3
+done
+echo "GitHub could not be told. Is the commit pushed, and is gh signed in?"
+exit 1

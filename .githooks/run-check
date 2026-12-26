@@ -1,0 +1,95 @@
+#!/bin/sh
+# Runs .githooks/check on one exact version of the code, once.
+#   sh .githooks/run-check            tests what is committed here, or the files as they are if some are not committed
+#   sh .githooks/run-check <commit>   tests exactly that commit. The hook before a push uses this
+#
+# - A version that passed is remembered, in .git/checks-passed, and not tested again with the same tools.
+# - A version that differs from one that passed only in its notes is not tested again either.
+# - Only one check runs at a time on this computer. The others wait.
+# This file is the same in every project. Change it in dj-daddy first, then copy it.
+cd "$(dirname "$0")/.." || exit 1
+unset $(git rev-parse --local-env-vars)
+here=$PWD
+common=$(cd "$(git rev-parse --git-common-dir)" && pwd -P) || exit 1
+main=$(dirname "$common")
+passed=$common/checks-passed
+lock=${CHECKS_LOCK:-$HOME/.project-checks.lock}
+
+sha=$(git rev-parse --verify --quiet "${1:-HEAD}^{commit}") || { echo "There is no commit ${1:-HEAD}."; exit 1; }
+tree=$(git rev-parse "$sha^{tree}")
+as_committed() { [ "$(git rev-parse HEAD)" = "$sha" ] && [ -z "$(git status --porcelain)" ]; }
+
+# A second copy of the project, made with git worktree, often has no test tools. The clean copy below borrows them.
+has_tools() {
+  for part in node_modules .venv; do [ -e "$main/$part" ] && [ ! -e "$part" ] && return 1; done
+  return 0
+}
+
+# New tools can break old code, so a pass only counts for the tools it was made with.
+tools=$({
+  uname -srm
+  node -v
+  cksum < node_modules/.package-lock.json || cksum < "$main/node_modules/.package-lock.json"
+  .venv/bin/python -V && ls .venv/lib/python*/site-packages
+  ls -d ./*.xcodeproj && xcodebuild -version
+} 2>/dev/null | git hash-object --stdin)
+
+already_passed() {
+  [ -e "$passed/$tree-$tools" ] && { echo "This exact version already passed, so it is not tested again."; return 0; }
+  for old in $(ls -t "$passed" 2>/dev/null | grep -- "-$tools\$" | head -20); do
+    changed=$(git diff --name-only "${old%%-*}" "$tree" 2>/dev/null) || continue
+    [ -n "$changed" ] || continue
+    echo "$changed" | grep -qvE '^(README|CLAUDE|DESIGN|PRODUCT)\.md$|^docs/.*\.md$' && continue
+    echo "Only notes changed since a version that passed, so it is not tested again."
+    return 0
+  done
+  return 1
+}
+
+# Without a commit to test, files that are not committed are tested as they are, and that is never remembered.
+loose=no
+[ $# -eq 0 ] && ! as_committed && loose=yes
+[ "$loose" = no ] && already_passed && exit 0
+
+if [ "${CHECKS_LOCKED:-}" != yes ] && command -v lockf >/dev/null; then
+  CHECKS_LOCKED=yes; export CHECKS_LOCKED
+  lockf -s -k -t 0 "$lock" sh "$here/.githooks/run-check" "$@"
+  code=$?
+  [ $code -eq 75 ] || exit $code # 75: another check holds the lock.
+  echo "Another check is running on this computer. Waiting for it to finish..."
+  lockf -s -k "$lock" sh "$here/.githooks/run-check" "$@"
+  exit $?
+fi
+
+start=$(date +%s)
+copy=
+if [ "$loose" = yes ]; then
+  echo "Some files are not committed. Testing them as they are."
+  sh .githooks/check || exit 1
+elif as_committed && has_tools; then
+  sh .githooks/check || exit 1
+  as_committed || { echo "Files changed while the check ran, so it does not count. Run it again."; exit 1; }
+else
+  # The files here are not the ones to test, or have no tools, so make a clean copy next to links to the other projects.
+  echo "Testing a clean copy of $(git log -1 --format='%h, "%s"' "$sha")."
+  copy=$(mktemp -d) || exit 1
+  trap 'cd "$here"; git worktree remove --force "$copy/$name" 2>/dev/null; rm -rf "$copy"; git worktree prune' EXIT
+  trap 'exit 1' INT TERM HUP
+  name=$(basename "$main")
+  for other in "$(dirname "$main")"/*/; do
+    other=${other%/}
+    [ "$(basename "$other")" = "$name" ] || ln -s "$other" "$copy/" 2>/dev/null
+  done
+  git worktree add --quiet --detach "$copy/$name" "$sha" || exit 1
+  for part in node_modules .venv; do
+    for from in "$here" "$main"; do
+      [ -e "$from/$part" ] && [ ! -e "$copy/$name/$part" ] && ln -s "$(cd "$from/$part" && pwd -P)" "$copy/$name/$part"
+    done
+  done
+  (cd "$copy/$name" && sh .githooks/check) || exit 1
+fi
+echo "Passed in $(($(date +%s) - start)) seconds."
+[ "$loose" = yes ] && exit 0
+mkdir -p "$passed" && : > "$passed/$tree-$tools"
+find "$passed" -type f -mtime +30 -delete
+exit 0

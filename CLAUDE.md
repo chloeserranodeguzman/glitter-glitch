@@ -34,4 +34,10 @@ The README's "How it works" table says what each file does.
 git config core.hooksPath .githooks
 ```
 
+The hook tests what is committed, in a clean copy when the folder has other changes. A version that passed is not tested again, and only one check runs at a time on this computer. To test before the push, commit and run `sh .githooks/run-check`: the push then goes straight through.
+
+After the push, the pull request shows "Mac check" on GitHub. A commit made on GitHub, such as with "Update branch", has none until you run `git fetch` and `sh .githooks/tell-github <commit>`.
+
+`run-check`, `tell-github` and `pre-push` in `.githooks` are the same in every project. Don't change them only here.
+
 If it fails, fix the cause. Don't push with `--no-verify`, and don't loosen a test to make it pass.
