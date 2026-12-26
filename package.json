@@ -5,7 +5,7 @@
   "scripts": {
     "test": "npm run rules && npm run page",
     "rules": "node --test --experimental-test-coverage --test-coverage-include=rules.js --test-coverage-lines=100 --test-coverage-functions=100 --test-coverage-branches=95 tests/rules.test.mjs",
-    "page": "node --test tests/page.test.mjs"
+    "page": "node --test --test-force-exit tests/page.test.mjs"
   },
   "devDependencies": {
     "axe-core": "^4.14.1",
