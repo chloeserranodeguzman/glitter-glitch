@@ -213,6 +213,20 @@ test('recording: a song that starts halfway is in its place, and the microphone 
   await context.close();
 });
 
+test('recording: Stop stays in reach when the window gets very small', async () => {
+  const { page, context, wrong } = await open('laptop', { flag: '?record', acceptDownloads: true, reducedMotion: 'reduce' });
+  await press(page, '#record'); await press(page, '#wide');
+  await page.waitForFunction(() => /^Stop 0:0[1-9]/.test(document.querySelector('#record').textContent));
+  await page.setViewportSize({ width: 360, height: 220 });
+  const box = await page.locator('#record').boundingBox();
+  assert.ok(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= 360 && box.y + box.height <= 220, JSON.stringify(box));
+  await Promise.all([page.waitForEvent('download'), press(page, '#record')]);
+  await page.waitForFunction(() => document.querySelector('#record').textContent === 'Record');
+  assert.equal(await page.locator('#record').isVisible(), false, 'afterwards only the main buttons stay');
+  assert.deepEqual(wrong, []);
+  await context.close();
+});
+
 test('recording: a browser that can’t do it says so', async () => {
   const { page, context, wrong } = await open('laptop', { flag: '?record', broken: true });
   await press(page, '#record'); await press(page, '#wide');
