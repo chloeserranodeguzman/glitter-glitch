@@ -68,7 +68,6 @@ cat >"$built/Contents/Info.plist" <<PLIST
   <key>NSHighResolutionCapable</key><true/>
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
   <key>AppPort</key><string>$port</string>
-  <key>NSMicrophoneUsageDescription</key><string>So the visuals can follow the music in the room. Nothing is recorded.</string>
 </dict></plist>
 PLIST
 

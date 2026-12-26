@@ -1,5 +1,5 @@
 // Opens Glitter Glitch in Chrome at laptop and phone size and does what a visitor does. Any error or missing file fails.
-// YouTube, Google Fonts and the microphone are stand-ins, so the tests need no internet and no permission.
+// YouTube and Google Fonts are stand-ins, so the tests need no internet.
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -43,18 +43,12 @@ async function context(size, options) {
   await it.route('https://www.youtube-nocookie.com/**', (route) => route.fulfill({ contentType: 'text/html', body: '<!DOCTYPE html><title>Clip</title>' }));
   return it;
 }
-async function open(size, { mic, broken, flag = '', ...options } = {}) { // mic: what the browser answers when the page asks for the microphone. broken: it can't make videos. flag: what comes after the address
+async function open(size, { broken, flag = '', ...options } = {}) { // broken: it can't make videos. flag: what comes after the address
   const it = await context(size, options), page = await it.newPage(), wrong = [];
   page.setDefaultTimeout(60_000);
   page.on('console', (m) => { if (m.type() === 'error') wrong.push(m.text()); });
   page.on('pageerror', (e) => wrong.push(`${e}`));
   page.on('response', (r) => { if (r.status() >= 400) wrong.push(`${r.status()} ${r.url()}`); });
-  if (mic) await page.addInitScript((answer) => {
-    navigator.mediaDevices.getUserMedia = async () => {
-      if (answer !== 'allowed') throw new DOMException('', answer);
-      const ctx = new AudioContext(), tone = ctx.createOscillator(), out = ctx.createMediaStreamDestination(); tone.connect(out); tone.start(); return out.stream;
-    };
-  }, mic);
   if (broken) await page.addInitScript(() => { delete window.VideoEncoder; });
   await page.goto(site.address + flag);
   await page.waitForFunction(() => document.querySelector('#stage').width > 300); // app.js has started
@@ -196,14 +190,12 @@ for (const [shape, width, height] of [['wide', 1920, 1080], ['tall', 1080, 1920]
   await context.close();
 });
 
-test('recording: a song that starts halfway is in its place, and the microphone is never in it', async () => {
-  const { page, context } = await open('laptop', { flag: '?record', acceptDownloads: true, mic: 'allowed', reducedMotion: 'reduce' });
-  await press(page, '#mic'); await page.waitForFunction(() => Sound.source === 'mic');
+test('recording: a song that starts halfway is in its place, and without a sound the video is silent', async () => {
+  const { page, context } = await open('laptop', { flag: '?record', acceptDownloads: true, reducedMotion: 'reduce' });
   await press(page, '#record'); await press(page, '#wide');
   await page.waitForFunction(() => /0:01/.test(document.querySelector('#record').textContent));
   let [file] = await Promise.all([page.waitForEvent('download'), press(page, '#record')]);
   assert.equal((await watch(await file.path())).loud, 0);
-  await press(page, '#mic');
   await press(page, '#record'); await press(page, '#wide');
   await page.waitForFunction(() => /0:01/.test(document.querySelector('#record').textContent));
   await page.locator('#song').setInputFiles(song()); await page.waitForFunction(() => Sound.source === 'song'); await page.waitForFunction(() => Sound.source === 'none');
@@ -236,15 +228,6 @@ test('recording: a browser that can’t do it says so', async () => {
   await context.close();
 });
 
-for (const [answer, says] of [['allowed', null], ['NotAllowedError', 'The microphone is blocked here'], ['NotFoundError', 'No microphone found']]) test(`the microphone: ${answer}`, async () => {
-  const { page, context, wrong } = await open('laptop', { mic: answer });
-  await press(page, '#mic');
-  if (says) await page.locator('#note', { hasText: says }).waitFor(); else await page.waitForFunction(() => Sound.source === 'mic');
-  assert.equal(await pressed(page, '#mic'), `${!says}`);
-  assert.deepEqual(wrong, []);
-  await context.close();
-});
-
 test('the camcorder border goes around the picture at every size', async () => {
   const { page, context } = await open('laptop', { reducedMotion: 'reduce' });
   const wrong = [];
@@ -267,7 +250,7 @@ test('inside another page: it follows the levels, says what plays, and stops whe
   const it = await context('laptop'), page = await it.newPage();
   page.setDefaultTimeout(60_000);
   // A page of its own, on another port and so another origin, as on the website
-  const outer = createServer((_, res) => res.writeHead(200, { 'content-type': 'text/html' }).end(`<!DOCTYPE html><iframe src="${site.address}?record" allow="autoplay; microphone; fullscreen; encrypted-media" width="900" height="600"></iframe>`));
+  const outer = createServer((_, res) => res.writeHead(200, { 'content-type': 'text/html' }).end(`<!DOCTYPE html><iframe src="${site.address}?record" allow="autoplay; fullscreen; encrypted-media" width="900" height="600"></iframe>`));
   t.after(() => { outer.closeAllConnections(); outer.close(); }); // also when this test fails: an open server keeps the tests from ending
   await new Promise((done) => outer.listen(0, '127.0.0.1', done));
   await page.addInitScript(() => { window.heard = []; addEventListener('message', (e) => heard.push(e.data)); });

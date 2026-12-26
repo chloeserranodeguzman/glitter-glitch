@@ -1,4 +1,4 @@
-// Saves the picture and the sound as an MP4 on this device. Nothing is uploaded, and the microphone is never in it.
+// Saves the picture and the sound as an MP4 on this device. Nothing is uploaded.
 // The library that makes the file only loads when someone records. The sound's clock also times the picture,
 // so the two can't drift apart.
 const Recorder = (stage, show) => {
