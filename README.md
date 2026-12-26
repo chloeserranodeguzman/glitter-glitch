@@ -9,7 +9,8 @@ A music visualizer that sprays graffiti and throws glitter over weird clips from
 ## What you can do
 
 - **Play the beat** starts a two-step loop that is synthesized live in your browser. There are no audio files here.
-- **Your song** plays a file from your device. **Microphone** listens to the room. Nothing is uploaded or recorded.
+- **Your song** plays a file from your device. **Microphone** listens to the room. Nothing is uploaded, and the microphone is never recorded.
+- **Record** saves the picture and the sound as an MP4 on your device, wide for a set or tall for Reels, for ten minutes at most. The video clips are off while it records, because they play in YouTube's own player. It needs a recent Chrome or Safari, and it isn't there when the page runs inside another one.
 - **Tag** changes the lettering. It's sprayed by hand each time: every letter gets its own tilt, then come the crown, the underline and the drips.
 - **Drag** to spray thick glitter paint over everything. The colour shifts as you move, and flakes fly off the can. Click once for a big splat.
 - **Video** plays episodes of [Off the Air](https://www.youtube.com/@adultswim) behind the graffiti, muted, in YouTube's own player. **Next clip** changes the episode. While a video plays, the wall and the tag go see-through so you can watch it.
@@ -38,6 +39,8 @@ The app is a small window around this page. Its code is in `mac/App.swift`, and 
 | `visuals.js` | WebGL. One pass remembers the paint and lets it drip, one draws the wall, tag and glitter, one glitches the picture and bends it through the lens |
 | `air.js` | The 3D glitter: flakes, focus and glow, drawn with three.js between the wall and the lens |
 | `lib/three.js` | The parts of [three.js](https://github.com/mrdoob/three.js) and [postprocessing](https://github.com/pmndrs/postprocessing) that `air.js` uses. `lib/README.md` says how to update it |
+| `record.js` | Makes the MP4. It loads `lib/mediabunny.js` only when someone records |
+| `tap.js` | Hands the sound to `record.js`, away from the page's own thread |
 | `clips.js` | The list of episodes, and the YouTube player that sits behind the see-through canvas |
 | `app.js` | Buttons, pointer and the frame loop |
 | `index.html` | The page, and at the top a list of what it may load. Anything new from another site has to be added there, or the browser refuses it |

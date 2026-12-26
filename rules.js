@@ -1,5 +1,10 @@
 // What Glitter Glitch works out before anything is drawn or played, so that it can be tested without a browser.
 const Rules = {
+  FRAMES: 30, // pictures a second in a recording, as in a Reel
+  time: (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`,
+  // Which picture of the recording belongs to this moment, or null when it is already there
+  slot(seconds, last) { const slot = Math.floor(seconds * Rules.FRAMES + .001); return slot > last ? slot : null; },
+
   // A message from the page around this one: { app, stop } or { app, bass, mid, high }. Anything else is not for us
   message(d) {
     if (!d || d.app !== 'glitter-glitch') return null;

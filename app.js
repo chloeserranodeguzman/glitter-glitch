@@ -48,7 +48,7 @@
 
   // Drag to spray; moving the pointer also shifts the layers, which gives the depth
   let aim = [0, 0], down = false, px = 0, py = 0;
-  const spot = (e) => [e.clientX / innerWidth, 1 - e.clientY / innerHeight];
+  const spot = (e) => { const r = stage.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, 1 - (e.clientY - r.top) / r.height]; }; // while recording, the picture doesn't fill the window
   stage.addEventListener('pointerdown', (e) => { down = true; stage.setPointerCapture(e.pointerId); [px, py] = spot(e); show.down(px, py); document.body.classList.add('sprayed'); run(); });
   stage.addEventListener('pointermove', (e) => {
     const [x, y] = spot(e); aim = [x - .5, y - .5];
@@ -76,7 +76,7 @@
   ['pointermove', 'pointerdown', 'keydown', 'focusin'].forEach((k) => addEventListener(k, wake, { passive: true }));
   wake();
 
-  // The clock of the camcorder. It is only a picture: nothing is recorded.
+  // The clock of the camcorder. It is only a picture, and not the time of a recording.
   const two = (n) => String(Math.floor(n)).padStart(2, '0');
   setInterval(() => { const s = performance.now() / 1000; $('#clock').textContent = `${two(s / 3600)}:${two(s / 60 % 60)}:${two(s % 60)}`; }, 1000);
 
@@ -86,6 +86,7 @@
     const real = Math.max(0, (now - last) / 1000), dt = Math.min(.05, real); last = now; t += dt;
     const sound = Sound.read(now);
     show.draw(t, dt, sound, mode, aim);
+    if (recorder.on) { const t = recorder.take(); record.textContent = `Stop ${Rules.time(t)}`; if (t >= LONGEST) save(); }
     $('#clip').style.setProperty('--pump', (1.02 + .05 * sound.bass + .04 * sound.kick).toFixed(3));
     requestAnimationFrame(frame);
   }
@@ -94,7 +95,44 @@
   const still = () => { if (!going) requestAnimationFrame(() => { if (!going) show.draw(0, .016, Sound.read(0), mode, aim); }); };
   if (calm) still(); else run();
   addEventListener('resize', still); addEventListener('focus', still);
-  Clips((on) => { show.open(on); run(); });
+  const clips = Clips((on) => { show.open(on); run(); });
+
+  // Record: one press asks for the shape, the next one stops and saves
+  const LONGEST = 600; // seconds. The video is kept in memory until it is saved
+  const recorder = Recorder(stage, show), record = $('#record'), shapes = $('#shapes');
+  let clip = false; // whether a clip was playing before
+  const choose = (yes) => { shapes.hidden = !yes; record.setAttribute('aria-expanded', yes); if (yes) $('#wide').focus(); };
+  function settle() { // everything as it was before the recording
+    document.body.classList.remove('recording'); record.textContent = 'Record'; record.disabled = false; $('#video').disabled = false;
+    if (clip) clips.play();
+  }
+  async function film(shape) {
+    choose(false); record.focus();
+    clip = clips.on; clips.stop(); $('#video').disabled = true; record.disabled = true;
+    try { await recorder.start(shape, save); } catch (e) {
+      settle();
+      return say(e.name === 'NotSupportedError' ? 'This browser can’t record. Try the newest Chrome or Safari.' : 'The recording couldn’t start. Try once more.');
+    }
+    document.body.classList.add('recording'); record.disabled = false; run();
+    const left = [clip && 'The clips are off while you record: they play in YouTube’s own player, so they can’t be saved.', Sound.source === 'mic' && 'The microphone is never recorded.'].filter(Boolean).join(' ');
+    if (left) say(left);
+  }
+  async function save() {
+    if (!recorder.on) return;
+    const full = record.textContent === `Stop ${Rules.time(LONGEST)}`;
+    record.disabled = true; record.textContent = 'Saving…';
+    try {
+      const url = URL.createObjectURL(await recorder.stop()), day = new Date(), at = [day.getFullYear(), day.getMonth() + 1, day.getDate()].map(two).join('-');
+      Object.assign(document.createElement('a'), { href: url, download: `glitter-glitch-${at}-${two(day.getHours())}${two(day.getMinutes())}.mp4` }).click();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      say(full ? 'Saved. Ten minutes is the longest it can record.' : 'Saved.');
+    } catch { say('The video couldn’t be saved. Try a shorter one.'); }
+    settle();
+  }
+  if (parent !== window) { record.remove(); shapes.remove(); } // the sound is in the page around this one, out of reach
+  record.addEventListener('click', () => { if (recorder.on) save(); else choose(shapes.hidden); });
+  ['wide', 'tall'].forEach((shape) => $(`#${shape}`).addEventListener('click', () => film(shape)));
+  shapes.addEventListener('keydown', (e) => { if (e.key === 'Escape') { choose(false); record.focus(); } });
   stage.addEventListener('webglcontextlost', () => location.reload());
-  document.addEventListener('visibilitychange', () => { if (document.hidden && Sound.source !== 'none') { Sound.stop(); refresh(); } if (!document.hidden) still(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) save(); /* nothing is drawn while the window is hidden */ if (document.hidden && Sound.source !== 'none') { Sound.stop(); refresh(); } if (!document.hidden) still(); });
 })();
