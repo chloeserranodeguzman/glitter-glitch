@@ -17,3 +17,18 @@ npx esbuild entry.js --bundle --minify --format=iife --global-name=Three --legal
 ```
 
 Check which three.js versions postprocessing supports before updating either. The licences are in `LICENSES.txt`.
+
+# lib/mediabunny.js
+
+The parts of [Mediabunny](https://github.com/Vanilagy/mediabunny) 1.66.8 (MPL-2.0) that `record.js` uses to make an MP4. The page only loads it when someone records. To make it again, save this as `entry.js` in an empty folder outside this repository:
+
+```js
+export { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioSampleSource, AudioSample, canEncodeVideo, canEncodeAudio } from 'mediabunny';
+```
+
+Then run:
+
+```bash
+npm init -y && npm i mediabunny@1.66.8 esbuild
+npx esbuild entry.js --bundle --minify --format=iife --global-name=Mediabunny --legal-comments=eof --outfile=mediabunny.js
+```

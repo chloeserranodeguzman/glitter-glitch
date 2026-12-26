@@ -150,10 +150,10 @@ const Visuals = (canvas) => {
 
   const pace = Rules.Pace();
 
-  let W = 0, H = 0, paint, spare, scene, mine;
+  let W = 0, H = 0, fixed = null, paint, spare, scene, mine; // fixed: the size of a recording, whatever the window does
   function fit() {
     const k = Math.min(1.5, window.devicePixelRatio || 1) * .8 ** pace.level;
-    const w = Math.max(2, Math.round(canvas.clientWidth * k)), h = Math.max(2, Math.round(canvas.clientHeight * k));
+    const [w, h] = fixed ?? [canvas.clientWidth, canvas.clientHeight].map((side) => Math.max(2, Math.round(side * k)));
     if (w === W && h === H) return;
     W = canvas.width = w; H = canvas.height = h;
     const old = [paint, spare, scene, mine], keep = (from) => { // the paint moves over to the new size
@@ -344,6 +344,7 @@ const Visuals = (canvas) => {
   return {
     draw, write,
     open(yes) { open = yes; }, // let a video behind the canvas show through
+    frame(size) { fixed = size; if (size) { open = false; clear = 0; } pace.pardon(); }, // [width, height] while recording, with a solid wall from the first picture on. null afterwards
     down(x, y) { hold = true; hand = [x, y]; ink = Math.floor(ink) + 1; spray(x, y, true); },
     move(x, y) { hand = [x, y]; spray(x, y); },
     up() { hold = false; },

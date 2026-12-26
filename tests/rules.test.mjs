@@ -65,6 +65,14 @@ test('fewer pixels are taken back when they don’t help, and one long stop does
   assert.equal(pace.level, 0, 'and gives up, because the browser is holding frames back');
 });
 
+test('the time on the Record button, and one picture for each thirtieth of a second', () => {
+  assert.deepEqual([0, 9.9, 61, 600].map(Rules.time), ['0:00', '0:09', '1:01', '10:00']);
+  const shown = []; let last = -1;
+  for (let i = 0; i < 120; i++) { const slot = Rules.slot(i / 120, last); if (slot !== null) shown.push(last = slot); } // a fast screen
+  assert.deepEqual(shown, Array.from({ length: 30 }, (_, i) => i));
+  assert.equal(Rules.slot(.2, 0), 6, 'a slow device skips pictures, and the time stays right');
+});
+
 test('it finds the beat in a song, near the right moment, and none in a steady hum', () => {
   const listen = (loud, seconds) => { // loud: the loudness of every band at a moment, in decibels
     const ears = Rules.Ears(), beats = []; let last = -1e9;

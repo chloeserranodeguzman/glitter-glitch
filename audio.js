@@ -2,7 +2,7 @@
 // sent by a page that embeds this one. read() returns bass, mid and high from 0 to 1, plus
 // `kick`, which jumps to 1 on a beat and falls away.
 const Sound = (() => {
-  let ctx, analyser, master, bins, noise, timer, stream, player, url;
+  let ctx, analyser, master, squash, tapped, taps = 0, bins, noise, timer, stream, player, url;
   let source = 'none', next = 0, step = 0, turn = 0; // `turn` counts changes of sound, so a late microphone answer can’t cut in
   const peak = { bass: .3, mid: .2, high: .1 }, level = { bass: 0, mid: 0, high: 0, kick: 0 };
   let average = 0, lastKick = 0, sent = null, sentAt = 0;
@@ -15,7 +15,7 @@ const Sound = (() => {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
       analyser = ctx.createAnalyser(); analyser.fftSize = 2048; analyser.smoothingTimeConstant = .55;
       bins = new Float32Array(analyser.frequencyBinCount);
-      const squash = ctx.createDynamicsCompressor();
+      squash = ctx.createDynamicsCompressor();
       master = ctx.createGain(); master.gain.value = .55;
       master.connect(squash).connect(ctx.destination); squash.connect(analyser);
       noise = ctx.createBuffer(1, ctx.sampleRate / 2, ctx.sampleRate);
@@ -61,7 +61,7 @@ const Sound = (() => {
     if (player) { player.pause(); player.element?.disconnect(); player = null; }
     if (url) { URL.revokeObjectURL(url); url = null; }
     if (stream) { stream.input.disconnect(); stream.getTracks().forEach((t) => t.stop()); stream = null; }
-    if (ctx) ctx.suspend();
+    if (ctx && !taps) ctx.suspend(); // a recording goes on in silence
     source = 'none'; ears.forget();
   }
 
@@ -114,6 +114,18 @@ const Sound = (() => {
       if (mine !== turn) return s.getTracks().forEach((t) => t.stop());
       stream = s; stream.input = ctx.createMediaStreamSource(s); stream.input.connect(analyser); // listened to, never played back or recorded
       source = 'mic';
+    },
+    // Gives everything that plays to `hear`, in pieces (see tap.js), until end(). The microphone is not in it: it is never played
+    async tap(hear) {
+      await wake(source === 'mic' ? 'play-and-record' : 'playback');
+      await (tapped ??= ctx.audioWorklet.addModule('tap.js'));
+      const node = new AudioWorkletNode(ctx, 'tap', { channelCount: 2, channelCountMode: 'explicit', outputChannelCount: [2] });
+      taps++; squash.connect(node); node.connect(ctx.destination); // it plays nothing itself, but only runs when it is plugged in
+      const over = new Promise((done) => { node.port.onmessage = ({ data }) => { if (data) hear(data); else done(); }; });
+      return {
+        rate: ctx.sampleRate, now: () => ctx.currentTime,
+        async end() { node.port.postMessage('end'); await over; squash.disconnect(node); node.disconnect(); taps--; if (source === 'none' && !taps) ctx.suspend(); },
+      };
     },
     levels(l, now) { sent = l; sentAt = now; },
   };

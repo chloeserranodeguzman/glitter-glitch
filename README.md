@@ -38,6 +38,9 @@ The app is a small window around this page. Its code is in `mac/App.swift`, and 
 | `visuals.js` | WebGL. One pass remembers the paint and lets it drip, one draws the wall, tag and glitter, one glitches the picture and bends it through the lens |
 | `air.js` | The 3D glitter: flakes, focus and glow, drawn with three.js between the wall and the lens |
 | `lib/three.js` | The parts of [three.js](https://github.com/mrdoob/three.js) and [postprocessing](https://github.com/pmndrs/postprocessing) that `air.js` uses. `lib/README.md` says how to update it |
+| `film.js` and `record.css` | The hidden Record button, see below |
+| `record.js` | Makes the MP4. It loads `lib/mediabunny.js` only when someone records |
+| `tap.js` | Hands the sound to `record.js`, away from the page's own thread |
 | `clips.js` | The list of episodes, and the YouTube player that sits behind the see-through canvas |
 | `app.js` | Buttons, pointer and the frame loop |
 | `index.html` | The page, and at the top a list of what it may load. Anything new from another site has to be added there, or the browser refuses it |
@@ -49,6 +52,12 @@ The lettering is [Sedgwick Ave Display](https://fonts.google.com/specimen/Sedgwi
 There is no build step. `npm ci` once and then `npm test` runs the tests, which the page itself doesn't need. Run `npx http-server` in this folder, or put it on any static host.
 
 In a small window only the main buttons show, so there's room for the picture. Phones and older laptops get fewer pixels and fewer flakes when they fall behind, and get them back when they catch up. If your device asks for reduced motion, no video loads and the wall is a still picture until you press something.
+
+## A test that is still hidden
+
+With `?record` at the end of the address, the page gets a **Record** button. It saves the picture and the sound as an MP4 on your device, wide for a set or tall for Reels, for ten minutes at most. Nothing is uploaded, and the microphone is never in it. The video clips are off while it records, because they play in YouTube's own player. It needs a recent Chrome or Safari, and it isn't there when the page runs inside another one.
+
+Without it, nobody sees the button and none of its files load. `load.js` decides that.
 
 ## Use it with your own music
 
