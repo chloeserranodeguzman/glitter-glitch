@@ -6,6 +6,9 @@
 # - A version that passed is remembered, in .git/checks-passed, and not tested again with the same tools.
 # - A version that differs from one that passed only in its notes is not tested again either.
 # - Only one check runs at a time on this computer. The others wait.
+# - Every run is written down in ~/.project-checks.log, passed or failed. Each line has the time, the project, the
+#   version, the result, the seconds it took, and what failed or only passed on a second try. How often each project passes:
+#   cut -f2,4 ~/.project-checks.log | sort | uniq -c
 # This file is the same in every project. Change it in dj-daddy first, then copy it.
 cd "$(dirname "$0")/.." || exit 1
 unset $(git rev-parse --local-env-vars)
@@ -63,19 +66,58 @@ fi
 
 start=$(date +%s)
 copy=
+result=stopped
+note=
+kept=$(mktemp -d 2>/dev/null) && mkfifo "$kept/pipe" 2>/dev/null || { rm -rf "$kept"; kept=; }
+
+# Runs the check, shows what it says and keeps a copy, to see what failed.
+check() {
+  [ -n "$kept" ] || { sh .githooks/check; return; }
+  tee "$kept/said" < "$kept/pipe" &
+  reader=$!
+  sh .githooks/check > "$kept/pipe" 2>&1
+  code=$?
+  # Something a test left running can hold on to the pipe, so don't wait for that.
+  i=0; while [ $i -lt 50 ] && kill -0 $reader 2>/dev/null; do sleep 0.1; i=$((i + 1)); done
+  kill $reader 2>/dev/null
+  if [ $code -eq 0 ]; then
+    # Playwright's list of tests that needed a second try.
+    note=$(awk '/^ +[0-9]+ [a-z]/ { on = / flaky/; next } on && NF { sub(/^ +/, ""); sub(/[ ─]+$/, ""); print "second try: " $0 }' "$kept/said" | sort -u | tell)
+  else
+    note=$(grep -aE '^ *(Failed: |FAILED |ERROR |not ok |✘ |✖ [^0-9]|[^ ]+: error: )' "$kept/said" | grep -avE 'failing tests:|Test run with' | awk '!seen[$0]++' | head -3 | tell)
+    [ -n "$note" ] || note=$(grep -a '[^[:space:]]' "$kept/said" | tail -1 | tell)
+  fi
+  return $code
+}
+# On one line, without tabs and colors.
+tell() { sed "s/$(printf '\033')\[[0-9;]*m//g" | tr '\t' ' ' | sed 's/^ *//; s/ *$//' | awk 'NR > 1 { printf "; " } { printf "%s", substr($0, 1, 160) }'; }
+
+# However it ends, but it never decides whether the push goes on.
+write_down() {
+  list=${lock%.lock}.log
+  version=$(git -C "$here" rev-parse --short "$sha"); [ "$loose" = no ] || version=$version+changes
+  printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$(date '+%F %T')" "$(basename "$main")" "$version" "$result" "$(($(date +%s) - start))" "$note" >> "$list" || return
+  [ "$(wc -l < "$list")" -le 2000 ] || { tail -n 2000 "$list" > "$list.new" && mv "$list.new" "$list"; }
+}
+end() {
+  cd "$here"
+  (write_down) 2>/dev/null
+  [ -z "$copy" ] || { git worktree remove --force "$copy/$name" 2>/dev/null; rm -rf "$copy"; git worktree prune; }
+  [ -z "$kept" ] || rm -rf "$kept"
+}
+trap end EXIT
+trap 'exit 1' INT TERM HUP
 if [ "$loose" = yes ]; then
   echo "Some files are not committed. Testing them as they are."
-  sh .githooks/check || exit 1
+  check || { result=failed; exit 1; }
 elif as_committed && has_tools; then
-  sh .githooks/check || exit 1
-  as_committed || { echo "Files changed while the check ran, so it does not count. Run it again."; exit 1; }
+  check || { result=failed; exit 1; }
+  as_committed || { result=failed; note='Files changed while the check ran'; echo "Files changed while the check ran, so it does not count. Run it again."; exit 1; }
 else
   # The files here are not the ones to test, or have no tools, so make a clean copy next to links to the other projects.
   echo "Testing a clean copy of $(git log -1 --format='%h, "%s"' "$sha")."
-  copy=$(mktemp -d) || exit 1
-  trap 'cd "$here"; git worktree remove --force "$copy/$name" 2>/dev/null; rm -rf "$copy"; git worktree prune' EXIT
-  trap 'exit 1' INT TERM HUP
   name=$(basename "$main")
+  copy=$(mktemp -d) || exit 1
   for other in "$(dirname "$main")"/*/; do
     other=${other%/}
     [ "$(basename "$other")" = "$name" ] || ln -s "$other" "$copy/" 2>/dev/null
@@ -86,8 +128,11 @@ else
       [ -e "$from/$part" ] && [ ! -e "$copy/$name/$part" ] && ln -s "$(cd "$from/$part" && pwd -P)" "$copy/$name/$part"
     done
   done
-  (cd "$copy/$name" && sh .githooks/check) || exit 1
+  cd "$copy/$name" || exit 1
+  check || { result=failed; exit 1; }
+  cd "$here" || exit 1
 fi
+result=passed
 echo "Passed in $(($(date +%s) - start)) seconds."
 [ "$loose" = yes ] && exit 0
 mkdir -p "$passed" && : > "$passed/$tree-$tools"
