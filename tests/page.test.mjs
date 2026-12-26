@@ -12,6 +12,16 @@ const SIZES = {
   phone: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
 };
 const AXE = readFileSync(new URL('../node_modules/axe-core/axe.min.js', import.meta.url), 'utf8');
+// Tests wait for the thing itself and never a fixed time, because a busy Mac is slow. These two help:
+// `frames` lets the page draw itself a few times, to see that nothing changed. `until` asks again until something is true.
+const frames = (page, n = 2) => page.evaluate((left) => new Promise((done) => { const next = () => (left-- ? requestAnimationFrame(next) : done()); next(); }), n);
+async function until(ask, what) {
+  for (const end = Date.now() + 60_000; !await ask();) {
+    if (Date.now() > end) throw new Error(`Still waiting after a minute: ${what}`);
+    await new Promise((next) => { setTimeout(next, 50); });
+  }
+}
+
 let site, browser;
 before(async () => { site = await serve(); browser = await chromium.launch({ channel: 'chrome', args: ['--mute-audio'] }); });
 after(async () => { await browser?.close(); site?.close(); });
@@ -24,7 +34,7 @@ async function context(size, options) {
 }
 async function open(size, { mic, ...options } = {}) { // mic: what the browser answers when the page asks for the microphone
   const it = await context(size, options), page = await it.newPage(), wrong = [];
-  page.setDefaultTimeout(8000);
+  page.setDefaultTimeout(60_000);
   page.on('console', (m) => { if (m.type() === 'error') wrong.push(m.text()); });
   page.on('pageerror', (e) => wrong.push(`${e}`));
   page.on('response', (r) => { if (r.status() >= 400) wrong.push(`${r.status()} ${r.url()}`); });
@@ -59,8 +69,7 @@ for (const size of Object.keys(SIZES)) describe(size, () => {
     await press(page, '#beat');
     await page.waitForFunction(() => Sound.source === 'beat' && Sound.read(performance.now()).bass > .1);
     assert.equal(await page.locator('#beat').textContent(), 'Stop the beat');
-    const before = await picture(page); await page.waitForTimeout(300);
-    assert.notEqual(await picture(page), before);
+    const before = await picture(page); await until(async () => await picture(page) !== before, 'the picture to move');
     await press(page, '#beat');
     assert.equal(await source(page), 'none');
     assert.deepEqual(wrong, []);
@@ -101,15 +110,16 @@ for (const size of Object.keys(SIZES)) describe(size, () => {
 
   test('nothing moves with less motion, until something is pressed', async () => {
     const { page, context, wrong } = await open(size, { reducedMotion: 'reduce' });
-    await page.waitForTimeout(400);
+    await page.waitForFunction(() => document.fonts.check('100px Tag')); await frames(page, 10); // the tag is drawn in its own letters
     assert.equal(await page.locator('#clip iframe').count(), 0, 'no clip');
-    const still = await picture(page); await page.waitForTimeout(400);
+    const still = await picture(page); await frames(page, 20);
     assert.equal(await picture(page), still);
-    await page.locator('#tag').fill('OTHER'); await page.waitForTimeout(400);
+    await page.locator('#tag').fill('OTHER');
+    await until(async () => await picture(page) !== still, 'the new tag');
+    await frames(page, 10);
     const other = await picture(page);
-    assert.notEqual(other, still, 'a new tag is drawn');
-    await press(page, '#beat'); await page.waitForTimeout(400);
-    assert.notEqual(await picture(page), other);
+    await press(page, '#beat');
+    await until(async () => await picture(page) !== other, 'the picture to move with the beat');
     assert.deepEqual(wrong, []);
     await context.close();
   });
@@ -133,7 +143,7 @@ for (const [answer, says] of [['allowed', null], ['NotAllowedError', 'The microp
 
 test('inside another page: it follows the levels, says what plays, and stops when asked', async () => {
   const it = await context('laptop'), page = await it.newPage();
-  page.setDefaultTimeout(8000);
+  page.setDefaultTimeout(60_000);
   // A page of its own, on another port and so another origin, as on the website
   const outer = createServer((_, res) => res.writeHead(200, { 'content-type': 'text/html' }).end(`<!DOCTYPE html><iframe src="${site.address}" allow="autoplay; microphone; fullscreen; encrypted-media" width="900" height="600"></iframe>`));
   await new Promise((done) => outer.listen(0, '127.0.0.1', done));

@@ -38,6 +38,14 @@ The hook tests what is committed, in a clean copy when the folder has other chan
 
 After the push, the pull request shows "Mac check" on GitHub. A commit made on GitHub, such as with "Update branch", has none until you run `git fetch` and `sh .githooks/tell-github <commit>`.
 
+Tests that fail at random:
+
+- A bug fix starts with a test that fails without it.
+- A new browser test passes 10 times in a row before its pull request is merged.
+- Wait for the thing itself, not for a number of seconds. `until` and `frames` in `tests/page.test.mjs` help.
+- A failure that goes away by itself gets a task, with what it said. Don't just run it again: the page may really be at fault.
+- Every run of the check is written down in `~/.project-checks.log`: when, which project and version, passed or failed, how many seconds, and what failed. `cut -f2,4 ~/.project-checks.log | sort | uniq -c` counts them.
+
 `run-check`, `tell-github` and `pre-push` in `.githooks` are the same in every project. Don't change them only here.
 
 If it fails, fix the cause. Don't push with `--no-verify`, and don't loosen a test to make it pass.
