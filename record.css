@@ -1,0 +1,10 @@
+/* Only for the Record button. It loads after style.css, and only with ?record (see load.js) */
+#shapes{position:absolute;right:8px;bottom:100%;display:inline-flex;gap:6px;rotate:none!important}
+#shapes[hidden]{display:none}
+:disabled{opacity:.6;cursor:default}
+/* While recording, the whole picture shows in the shape of the video */
+.recording #stage{margin:auto;width:auto;height:auto;max-width:100%;max-height:100%}
+/* On a phone it has a row of its own, so messages sit higher */
+@media(max-width:560px){#note{bottom:320px}#panel>#record{grid-column:1/-1}}
+@media(max-height:440px){#note{bottom:80px}}
+.recording #record{display:inline-flex!important} /* a recording can always be stopped */

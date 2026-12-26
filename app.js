@@ -48,7 +48,7 @@
 
   // Drag to spray; moving the pointer also shifts the layers, which gives the depth
   let aim = [0, 0], down = false, px = 0, py = 0;
-  const spot = (e) => [e.clientX / innerWidth, 1 - e.clientY / innerHeight];
+  const spot = (e) => { const r = stage.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, 1 - (e.clientY - r.top) / r.height]; }; // while recording, the picture doesn't fill the window
   stage.addEventListener('pointerdown', (e) => { down = true; stage.setPointerCapture(e.pointerId); [px, py] = spot(e); show.down(px, py); document.body.classList.add('sprayed'); run(); });
   stage.addEventListener('pointermove', (e) => {
     const [x, y] = spot(e); aim = [x - .5, y - .5];
@@ -81,11 +81,12 @@
   setInterval(() => { const s = performance.now() / 1000; $('#clock').textContent = `${two(s / 3600)}:${two(s / 60 % 60)}:${two(s % 60)}`; }, 1000);
 
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; // then nothing moves until someone asks for it
-  let going = false, last = 0, t = 0;
+  let going = false, last = 0, t = 0, film; // film: the Record button, or nothing
   function frame(now) {
     const real = Math.max(0, (now - last) / 1000), dt = Math.min(.05, real); last = now; t += dt;
     const sound = Sound.read(now);
     show.draw(t, dt, sound, mode, aim);
+    film?.step();
     $('#clip').style.setProperty('--pump', (1.02 + .05 * sound.bass + .04 * sound.kick).toFixed(3));
     requestAnimationFrame(frame);
   }
@@ -94,7 +95,10 @@
   const still = () => { if (!going) requestAnimationFrame(() => { if (!going) show.draw(0, .016, Sound.read(0), mode, aim); }); };
   if (calm) still(); else run();
   addEventListener('resize', still); addEventListener('focus', still);
-  Clips((on) => { show.open(on); run(); });
+  const clips = Clips((on) => { show.open(on); run(); });
+
+  // The Record button, hidden behind a flag: load.js says when its files are there
+  if (typeof Film === 'function') film = Film({ stage, show, clips, say, run, two });
   stage.addEventListener('webglcontextlost', () => location.reload());
-  document.addEventListener('visibilitychange', () => { if (document.hidden && Sound.source !== 'none') { Sound.stop(); refresh(); } if (!document.hidden) still(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) film?.save(); /* nothing is drawn while the window is hidden */ if (document.hidden && Sound.source !== 'none') { Sound.stop(); refresh(); } if (!document.hidden) still(); });
 })();

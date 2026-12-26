@@ -43,7 +43,7 @@ async function context(size, options) {
   await it.route('https://www.youtube-nocookie.com/**', (route) => route.fulfill({ contentType: 'text/html', body: '<!DOCTYPE html><title>Clip</title>' }));
   return it;
 }
-async function open(size, { mic, ...options } = {}) { // mic: what the browser answers when the page asks for the microphone
+async function open(size, { mic, broken, flag = '', ...options } = {}) { // mic: what the browser answers when the page asks for the microphone. broken: it can't make videos. flag: what comes after the address
   const it = await context(size, options), page = await it.newPage(), wrong = [];
   page.setDefaultTimeout(60_000);
   page.on('console', (m) => { if (m.type() === 'error') wrong.push(m.text()); });
@@ -55,7 +55,8 @@ async function open(size, { mic, ...options } = {}) { // mic: what the browser a
       const ctx = new AudioContext(), tone = ctx.createOscillator(), out = ctx.createMediaStreamDestination(); tone.connect(out); tone.start(); return out.stream;
     };
   }, mic);
-  await page.goto(site.address);
+  if (broken) await page.addInitScript(() => { delete window.VideoEncoder; });
+  await page.goto(site.address + flag);
   await page.waitForFunction(() => document.querySelector('#stage').width > 300); // app.js has started
   return { page, context: it, wrong };
 }
@@ -143,6 +144,98 @@ for (const size of Object.keys(SIZES)) describe(size, () => {
   });
 });
 
+test('recording is hidden: only ?record shows the button, and without it none of its files load', async () => {
+  const files = (page) => page.evaluate(() => performance.getEntriesByType('resource').map((r) => new URL(r.name).pathname).filter((name) => /record|film|tap|mediabunny/.test(name)));
+  const off = await open('laptop'), on = await open('laptop', { flag: '?record' });
+  assert.equal(await off.page.getByText('Record', { exact: true }).count(), 0);
+  assert.deepEqual(await files(off.page), []);
+  assert.equal(await on.page.locator('#record').isVisible(), true);
+  assert.deepEqual([...off.wrong, ...on.wrong], []);
+  await on.page.evaluate(AXE);
+  assert.deepEqual(await on.page.evaluate(async () => (await window.axe.run()).violations.map((v) => v.id)), []);
+  await off.context.close(); await on.context.close();
+});
+
+// Opens a saved video the way a video editor would: its size, its length, and how loud the sound is over time
+async function watch(file) {
+  const it = await browser.newContext(), page = await it.newPage();
+  const seen = await page.evaluate(async (base64) => {
+    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)), video = document.createElement('video');
+    await new Promise((done, fail) => { Object.assign(video, { onloadeddata: done, onerror: () => fail(video.error), src: URL.createObjectURL(new Blob([bytes], { type: 'video/mp4' })) }); });
+    const sound = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(bytes.buffer), wave = sound.getChannelData(0);
+    video.currentTime = .5; await new Promise((done) => { video.onseeked = done; });
+    const pen = Object.assign(document.createElement('canvas'), { width: 32, height: 32 }).getContext('2d'); pen.drawImage(video, 0, 0, 32, 32);
+    return { width: video.videoWidth, height: video.videoHeight, seconds: video.duration, sound: sound.duration, loud: wave.reduce((most, v) => Math.max(most, Math.abs(v)), 0),
+      colours: new Set(new Uint32Array(pen.getImageData(0, 0, 32, 32).data.buffer)).size };
+  }, readFileSync(file).toString('base64'));
+  await it.close();
+  return seen;
+}
+
+for (const [shape, width, height] of [['wide', 1920, 1080], ['tall', 1080, 1920]]) test(`recording: a ${shape} video with picture and sound`, async () => {
+  const { page, context, wrong } = await open('laptop', { flag: '?record', acceptDownloads: true });
+  const has = (what) => page.evaluate((w) => performance.getEntriesByType('resource').some((r) => r.name.includes(w)), what);
+  assert.equal(await has('mediabunny'), false, 'the page stays light until someone records');
+  await press(page, '#beat'); await page.waitForFunction(() => Sound.source === 'beat');
+  await press(page, '#record'); await press(page, `#${shape}`);
+  await page.waitForFunction(() => /0:02/.test(document.querySelector('#record').textContent));
+  assert.equal(await page.locator('#clip iframe').count(), 0, 'no clip while it records');
+  assert.match(await page.locator('#note').textContent(), /clips/);
+  const [file] = await Promise.all([page.waitForEvent('download'), press(page, '#record')]);
+  assert.match(file.suggestedFilename(), /^glitter-glitch-\d{4}-\d\d-\d\d.*\.mp4$/);
+  const seen = await watch(await file.path());
+  assert.deepEqual([seen.width, seen.height], [width, height]);
+  assert.ok(seen.seconds >= 2, `${seen.seconds} seconds`);
+  assert.ok(Math.abs(seen.seconds - seen.sound) < .2, `picture ${seen.seconds}, sound ${seen.sound}`);
+  assert.ok(seen.loud > .05, 'the beat is in it');
+  assert.ok(seen.colours > 50, 'the picture is in it');
+  await page.waitForFunction(() => document.querySelector('#record').textContent === 'Record');
+  assert.equal(await page.locator('#clip iframe').count(), 1, 'the clip is back');
+  assert.equal(await source(page), 'beat', 'the beat goes on');
+  assert.deepEqual(wrong, []);
+  await context.close();
+});
+
+test('recording: a song that starts halfway is in its place, and the microphone is never in it', async () => {
+  const { page, context } = await open('laptop', { flag: '?record', acceptDownloads: true, mic: 'allowed', reducedMotion: 'reduce' });
+  await press(page, '#mic'); await page.waitForFunction(() => Sound.source === 'mic');
+  await press(page, '#record'); await press(page, '#wide');
+  await page.waitForFunction(() => /0:01/.test(document.querySelector('#record').textContent));
+  let [file] = await Promise.all([page.waitForEvent('download'), press(page, '#record')]);
+  assert.equal((await watch(await file.path())).loud, 0);
+  await press(page, '#mic');
+  await press(page, '#record'); await press(page, '#wide');
+  await page.waitForFunction(() => /0:01/.test(document.querySelector('#record').textContent));
+  await page.locator('#song').setInputFiles(song()); await page.waitForFunction(() => Sound.source === 'song'); await page.waitForFunction(() => Sound.source === 'none');
+  [file] = await Promise.all([page.waitForEvent('download'), press(page, '#record')]);
+  const seen = await watch(await file.path());
+  assert.ok(seen.loud > .05 && Math.abs(seen.seconds - seen.sound) < .2, JSON.stringify(seen));
+  await context.close();
+});
+
+test('recording: Stop stays in reach when the window gets very small', async () => {
+  const { page, context, wrong } = await open('laptop', { flag: '?record', acceptDownloads: true, reducedMotion: 'reduce' });
+  await press(page, '#record'); await press(page, '#wide');
+  await page.waitForFunction(() => /^Stop 0:0[1-9]/.test(document.querySelector('#record').textContent));
+  await page.setViewportSize({ width: 360, height: 220 });
+  const box = await page.locator('#record').boundingBox();
+  assert.ok(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= 360 && box.y + box.height <= 220, JSON.stringify(box));
+  await Promise.all([page.waitForEvent('download'), press(page, '#record')]);
+  await page.waitForFunction(() => document.querySelector('#record').textContent === 'Record');
+  assert.equal(await page.locator('#record').isVisible(), false, 'afterwards only the main buttons stay');
+  assert.deepEqual(wrong, []);
+  await context.close();
+});
+
+test('recording: a browser that can’t do it says so', async () => {
+  const { page, context, wrong } = await open('laptop', { flag: '?record', broken: true });
+  await press(page, '#record'); await press(page, '#wide');
+  await page.locator('#note', { hasText: 'can’t record' }).waitFor();
+  assert.equal(await page.locator('#record').textContent(), 'Record');
+  assert.deepEqual(wrong, []);
+  await context.close();
+});
+
 for (const [answer, says] of [['allowed', null], ['NotAllowedError', 'The microphone is blocked here'], ['NotFoundError', 'No microphone found']]) test(`the microphone: ${answer}`, async () => {
   const { page, context, wrong } = await open('laptop', { mic: answer });
   await press(page, '#mic');
@@ -174,7 +267,7 @@ test('inside another page: it follows the levels, says what plays, and stops whe
   const it = await context('laptop'), page = await it.newPage();
   page.setDefaultTimeout(60_000);
   // A page of its own, on another port and so another origin, as on the website
-  const outer = createServer((_, res) => res.writeHead(200, { 'content-type': 'text/html' }).end(`<!DOCTYPE html><iframe src="${site.address}" allow="autoplay; microphone; fullscreen; encrypted-media" width="900" height="600"></iframe>`));
+  const outer = createServer((_, res) => res.writeHead(200, { 'content-type': 'text/html' }).end(`<!DOCTYPE html><iframe src="${site.address}?record" allow="autoplay; microphone; fullscreen; encrypted-media" width="900" height="600"></iframe>`));
   t.after(() => { outer.closeAllConnections(); outer.close(); }); // also when this test fails: an open server keeps the tests from ending
   await new Promise((done) => outer.listen(0, '127.0.0.1', done));
   await page.addInitScript(() => { window.heard = []; addEventListener('message', (e) => heard.push(e.data)); });
@@ -182,6 +275,7 @@ test('inside another page: it follows the levels, says what plays, and stops whe
   const inside = page.frames().find((f) => f.url().startsWith(site.address));
   await inside.waitForFunction(() => document.querySelector('#stage')?.width > 300);
   const send = (data) => page.evaluate((d) => document.querySelector('iframe').contentWindow.postMessage({ app: 'glitter-glitch', ...d }, '*'), data);
+  assert.equal(await inside.locator('#record').count(), 0, 'the sound is outside, so there is nothing to record here');
   await send({ bass: .9, mid: .5, high: .4 });
   await inside.waitForFunction(() => { const s = Sound.read(performance.now()); return s.on && s.bass > .3; });
   await page.mouse.move(400, 300);

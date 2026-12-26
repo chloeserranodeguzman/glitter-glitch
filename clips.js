@@ -26,4 +26,5 @@ const Clips = (reveal) => {
   button.addEventListener('click', () => (button.getAttribute('aria-pressed') === 'true' ? stop() : play()));
   $('#next').addEventListener('click', () => { at = (at + 1) % EPISODES.length; play(); });
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) play();
+  return { play, stop, get on() { return button.getAttribute('aria-pressed') === 'true'; } };
 };
