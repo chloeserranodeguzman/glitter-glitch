@@ -131,6 +131,24 @@ for (const [answer, says] of [['allowed', null], ['NotAllowedError', 'The microp
   await context.close();
 });
 
+test('the camcorder border goes around the picture at every size', async () => {
+  const { page, context } = await open('laptop', { reducedMotion: 'reduce' });
+  const wrong = [];
+  // Wide to narrow and back. 810, 630 and 378 wide are the frame on the website, which gets low when its window is narrow
+  for (const [width, height] of [[1280, 800], [810, 456], [630, 354], [378, 473], [390, 844], [844, 390], [320, 568], [1280, 800]]) {
+    await page.setViewportSize({ width, height });
+    const [border, rec, clock, credit] = await page.evaluate(() => ['#rec', '#rec b', '#clock', '#credit'].map((what) => document.querySelector(what).getBoundingClientRect().toJSON()));
+    const at = `${width} by ${height}:`;
+    if (!border.width) { wrong.push(`${at} no border`); continue; }
+    const gaps = [border.left, border.top, width - border.right, height - border.bottom].map(Math.round);
+    if (Math.max(...gaps) > 64) wrong.push(`${at} too far from an edge, ${gaps}`);
+    if (rec.right > clock.left) wrong.push(`${at} REC touches the clock`);
+    if (credit.width && credit.bottom > border.top) wrong.push(`${at} the clip's name covers the border`);
+  }
+  assert.deepEqual(wrong, []);
+  await context.close();
+});
+
 test('inside another page: it follows the levels, says what plays, and stops when asked', async () => {
   const it = await context('laptop'), page = await it.newPage();
   page.setDefaultTimeout(8000);

@@ -34,8 +34,9 @@ button,.button,.tag{display:inline-flex;align-items:center;gap:8px;min-height:44
 #hint,#note{position:fixed;left:50%;top:88px;translate:-50% 0;margin:0;padding:6px 12px;max-width:calc(100% - 24px);background:var(--ink);color:#fff;pointer-events:none;transition:opacity .4s}
 #note{top:auto;bottom:140px;background:var(--lime);color:var(--ink)}
 #note:empty,.sprayed #hint{opacity:0}
-/* What a camcorder shows while it films */
-#rec{position:fixed;inset:76px 24px 128px;pointer-events:none;color:#fff;font:700 20px ui-monospace,Menlo,monospace;text-shadow:0 0 6px #000,0 1px 2px #000}
+/* What a camcorder shows while it films. It goes around the whole picture at every size, just below the clip's name, and the controls lie on top */
+#panel,#credit{z-index:1}
+#rec{position:fixed;inset:60px 24px;pointer-events:none;color:#fff;font:700 20px ui-monospace,Menlo,monospace;text-shadow:0 0 6px #000,0 1px 2px #000}
 #rec i{position:absolute;left:0;top:0;width:46px;height:46px;border:solid #fff;border-width:3px 0 0 3px;filter:drop-shadow(0 0 3px #000)}
 #rec i:nth-child(2){left:auto;right:0;rotate:90deg}
 #rec i:nth-child(3){left:auto;top:auto;right:0;bottom:0;rotate:180deg}
@@ -46,10 +47,11 @@ button,.button,.tag{display:inline-flex;align-items:center;gap:8px;min-height:44
 @keyframes rec{50%{opacity:.15}}
 @media(prefers-reduced-motion:reduce){#rec b::before{animation:none}}
 /* On a phone: the beat on the first row, other sound on the second, your tag on the third, switches on the fourth */
-@media(max-width:560px){button,.button,.tag{padding:0 6px;font-size:13px;gap:6px}#credit button{padding:0 12px}#hint{top:120px}#note{bottom:270px}#rec{inset:72px 10px 262px}
+@media(max-width:560px){button,.button,.tag{padding:0 6px;font-size:13px;gap:6px}#credit button{padding:0 12px}#hint{top:120px}#note{bottom:270px}#rec{inset:60px 10px}
 #panel{display:grid;grid-template-columns:repeat(12,1fr);width:calc(100% - 20px)}#panel>*{justify-content:center;text-align:center}
 #beat{grid-column:1/-1;min-height:60px}.button,#mic{grid-column:span 6}#panel>.tag{grid-column:1/-1;padding:0 8px 0 12px}.tag input{flex:1}
 #video,#glitch,#glitter,#full{grid-column:span 3}#panel:has(#full[hidden]) :is(#video,#glitch,#glitter){grid-column:span 4}}
 /* In a small window only the essentials stay, so there is a picture left to look at */
-@media(max-height:440px){#hint,#rec,#panel>:not(#beat,#full,#note){display:none}#beat{min-height:44px;padding:0 14px;font-size:14px}#panel{padding:5px}#note{bottom:80px}}
+@media(max-height:440px){#hint,#panel>:not(#beat,#full,#note){display:none}#beat{min-height:44px;padding:0 14px;font-size:14px}#panel{padding:5px}#note{bottom:80px}}
+@media(max-height:240px){#rec{display:none}}
 
