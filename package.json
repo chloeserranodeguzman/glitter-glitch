@@ -1,0 +1,14 @@
+{
+  "name": "glitter-glitch",
+  "private": true,
+  "description": "Only the tools that test the page. The page has no build step and needs none of this.",
+  "scripts": {
+    "test": "npm run rules && npm run page",
+    "rules": "node --test --experimental-test-coverage --test-coverage-include=rules.js --test-coverage-lines=100 --test-coverage-functions=100 --test-coverage-branches=95 tests/rules.test.mjs",
+    "page": "node --test tests/page.test.mjs"
+  },
+  "devDependencies": {
+    "axe-core": "^4.14.1",
+    "playwright-core": "^1.66.1"
+  }
+}

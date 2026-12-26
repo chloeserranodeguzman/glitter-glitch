@@ -60,10 +60,9 @@
   // A page that embeds this one can send its own music levels: { app, bass, mid, high }, each 0 to 1.
   // { app, stop: true } stops the sound playing in here.
   addEventListener('message', (e) => {
-    const d = e.data; if (!d || d.app !== 'glitter-glitch') return;
-    if (d.stop && Sound.source !== 'none') { Sound.stop(); refresh(); }
-    if (![d.bass, d.mid, d.high].every((n) => n >= 0 && n <= 1)) return;
-    Sound.levels({ bass: d.bass, mid: d.mid, high: d.high }, performance.now()); run();
+    const said = Rules.message(e.data);
+    if (said?.stop && Sound.source !== 'none') { Sound.stop(); refresh(); }
+    if (said?.levels) { Sound.levels(said.levels, performance.now()); run(); }
   });
 
   // The controls step aside after three seconds without a move, a tap or a key. style.css keeps them while the keyboard or the mouse is on them.

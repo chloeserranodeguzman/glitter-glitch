@@ -1,0 +1,3 @@
+/* Until style.css has loaded: a dark, empty page */
+html{background:#12061f}
+body{visibility:hidden}

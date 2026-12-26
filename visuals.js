@@ -148,30 +148,7 @@ const Visuals = (canvas) => {
     return { t, f, w, h };
   }
 
-  // If the device struggles, draw fewer pixels, and near the bottom fewer flakes. A cut that doesn't help is undone
-  // (the browser may simply be holding frames back), and quality climbs again once there is room for it.
-  const Pace = () => {
-    let level = 0, clock = 0, pace = .016, slow = 0, skip = 0, trial = null, hold = 0, up = 0, wait = 6;
-    return {
-      get level() { return level; },
-      pardon() { skip = 4; }, // the next frames are slow for another reason, like writing a new tag
-      tick(dt) { // seconds since the last frame
-        if (skip > 0 || dt > .5) { skip--; return; }
-        clock += dt; pace += (dt - pace) * .06;
-        if (trial) {
-          if (clock < trial.end) return;
-          if (pace > trial.pace * .88) { level = trial.level; hold = clock + 30; }
-          trial = null; slow = 0; return;
-        }
-        slow = dt > .03 ? slow + 1 : Math.max(0, slow - .5);
-        if (slow > 30 && level < 4 && clock > hold) {
-          trial = { level, pace, end: clock + 2 + pace * 40 }; level = Math.min(4, level + 2);
-          up = trial.end + wait; wait = Math.min(60, wait * 2);
-        } else if (level && pace < .019 && clock > up) { level--; up = clock + 3; }
-      },
-    };
-  };
-  const pace = Pace();
+  const pace = Rules.Pace();
 
   let W = 0, H = 0, paint, spare, scene, mine;
   function fit() {
@@ -199,14 +176,8 @@ const Visuals = (canvas) => {
     // The capitals look most like a tag
     const words = (word || '').toUpperCase().split(/\s+/).filter(Boolean);
     g.textBaseline = 'alphabetic'; g.lineJoin = g.lineCap = 'round';
-    // Try every way to break the words into up to three lines and keep the one with the biggest letters
     g.font = FONT(100);
-    let lines = [], s = 0;
-    for (let cuts = 0; cuts < 2 ** Math.max(0, words.length - 1); cuts++) {
-      const rows = words.reduce((r, w, i) => { if (i && !(cuts >> (i - 1) & 1)) r[r.length - 1] += ` ${w}`; else r.push(w); return r; }, []);
-      const fits = Math.min(520, 152000 / Math.max(1, ...rows.map((r) => g.measureText(r).width)), 1000 / rows.length);
-      if (rows.length < 4 && fits > s * (rows.length > 2 ? 1.5 : 1)) { s = fits; lines = rows; } // three lines only when it helps a lot
-    }
+    const { lines, size: s } = Rules.lines(words, (row) => g.measureText(row).width);
     const strokes = [], runs = []; // everything is kept as a list so it can be drawn once as mist and once as paint
     lines.forEach((line, n) => {
       g.font = FONT(s);
