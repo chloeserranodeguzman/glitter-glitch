@@ -1,5 +1,7 @@
 # Goal and requirements
 
+[The journey](journey.md) shows it in one drawing: what is tested, what still needs a real person, and what is planned.
+
 ## Goal
 
 A music visualizer with graffiti and glitter that follows your sound.
