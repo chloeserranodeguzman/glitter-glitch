@@ -24,11 +24,11 @@ flowchart TD
   SEE <--> VIDEO["Video and Next clip<br>A real YouTube clip"]:::person
   SEE <--> SLOW["Slow device: fewer pixels<br>Less motion: still until<br>you press something"]:::tests
   SEE --> FILM["On camera,<br>behind a DJ set"]:::person
-  SEE -.-> REC["Planned: record it<br>as a video"]:::next
+  SEE -.-> REC["Planned: a Record button<br>Today it is a hidden test"]:::next
   classDef tests fill:#d5ecd9,stroke:#2f7d46,color:#143d20
   classDef person fill:#fde9b8,stroke:#a87400,color:#4a3300
   classDef next fill:#e3e6f5,stroke:#5560a8,color:#22285c,stroke-dasharray:5 4
 ```
 
 - **Turns yellow green:** trying it with a real microphone and a real clip, and on camera behind a DJ set
-- **Planned:** recording it as a video
+- **Planned:** a Record button for everyone, if it works with a real song, in Safari, on a phone and in a video editor. Until then, only `?record` at the end of the address shows it
