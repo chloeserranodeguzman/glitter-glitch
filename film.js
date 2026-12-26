@@ -24,8 +24,7 @@ const Film = ({ stage, show, clips, say, run, two }) => {
       return say(e.name === 'NotSupportedError' ? 'This browser can’t record. Try the newest Chrome or Safari.' : 'The recording couldn’t start. Try once more.');
     }
     document.body.classList.add('recording'); record.disabled = false; run();
-    const left = [clip && 'The clips are off while you record: they play in YouTube’s own player, so they can’t be saved.', Sound.source === 'mic' && 'The microphone is never recorded.'].filter(Boolean).join(' ');
-    if (left) say(left);
+    if (clip) say('The clips are off while you record: they play in YouTube’s own player, so they can’t be saved.');
   }
   async function save() {
     if (!recorder.on) return;

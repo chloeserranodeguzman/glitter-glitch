@@ -1,6 +1,6 @@
 // Buttons, pointer and the frame loop.
 (() => {
-  const $ = (s) => document.querySelector(s), stage = $('#stage'), beat = $('#beat'), mic = $('#mic');
+  const $ = (s) => document.querySelector(s), stage = $('#stage'), beat = $('#beat');
   const say = (text) => { $('#note').textContent = text; clearTimeout(say.t); say.t = setTimeout(() => { $('#note').textContent = ''; }, 5000); };
   const show = Visuals(stage);
   if (!show) return say('This browser can’t draw WebGL, so there’s nothing to see here. Sorry!');
@@ -20,23 +20,19 @@
   function refresh() {
     beat.setAttribute('aria-pressed', Sound.source === 'beat');
     beat.textContent = Sound.source === 'none' ? 'Play the beat' : Sound.source === 'beat' ? 'Stop the beat' : 'Stop';
-    mic.setAttribute('aria-pressed', Sound.source === 'mic');
     if (parent !== window) parent.postMessage({ app: 'glitter-glitch', source: Sound.source }, '*');
     run();
   }
   let tries = 0;
   const attempt = async (f, sorry) => {
     const mine = ++tries;
-    try { await f(); } catch (e) {
+    try { await f(); } catch {
       if (mine !== tries) return; // something else was started since: leave it playing
-      Sound.stop(); say(sorry.call ? sorry(e) : sorry);
+      Sound.stop(); say(sorry);
     }
     refresh();
   };
   beat.addEventListener('click', () => attempt(async () => { if (Sound.source === 'none') await Sound.beat(); else Sound.stop(); }, 'The beat couldn’t start. Try once more.'));
-  mic.addEventListener('click', () => attempt(async () => { if (Sound.source === 'mic') Sound.stop(); else await Sound.mic(); }, (e) => e.name === 'NotFoundError' ? 'No microphone found. Plug one in and try again.'
-    : e.name === 'NotAllowedError' ? 'The microphone is blocked here. Allow it in your browser’s site settings, or open this page in Chrome or Safari.'
-    : 'The microphone couldn’t start. Another app may be using it.'));
   $('#song').addEventListener('change', (e) => {
     const file = e.target.files[0]; e.target.value = '';
     if (file) attempt(() => Sound.song(file, () => { Sound.stop(); refresh(); }), 'That file wouldn’t play. Try an MP3, M4A or WAV.');
