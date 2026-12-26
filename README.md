@@ -9,7 +9,7 @@ A music visualizer that sprays graffiti and throws glitter over weird clips from
 ## What you can do
 
 - **Play the beat** starts a two-step loop that is synthesized live in your browser. There are no audio files here.
-- **Your song** plays a file from your device. **Microphone** listens to the room. Nothing is uploaded or recorded.
+- **Your song** plays a file from your device. Nothing is uploaded or recorded.
 - **Tag** changes the lettering. It's sprayed by hand each time: every letter gets its own tilt, then come the crown, the underline and the drips.
 - **Drag** to spray thick glitter paint over everything. The colour shifts as you move, and flakes fly off the can. Click once for a big splat.
 - **Video** plays episodes of [Off the Air](https://www.youtube.com/@adultswim) behind the graffiti, muted, in YouTube's own player. **Next clip** changes the episode. While a video plays, the wall and the tag go see-through so you can watch it.
@@ -25,7 +25,7 @@ You need macOS 13 or later. Nothing else has to be installed first, except Apple
 
 To update later, double-click **Update Glitter Glitch** again. What you saved in the app stays, and so do your own code changes: the update stops if they clash. To install your own changes without getting anything from GitHub, run `./"Update Glitter Glitch.command" --local`.
 
-The video clips need the internet. The beat, your songs and the microphone do not.
+The video clips need the internet. The beat and your songs do not.
 
 The app is a small window around this page. Its code is in `mac/App.swift`, and its icon is `mac/icon.png`.
 
@@ -55,7 +55,7 @@ In a small window only the main buttons show, so there's room for the picture. P
 
 ## A test that is still hidden
 
-With `?record` at the end of the address, the page gets a **Record** button. It saves the picture and the sound as an MP4 on your device, wide for a set or tall for Reels, for ten minutes at most. Nothing is uploaded, and the microphone is never in it. The video clips are off while it records, because they play in YouTube's own player. It needs a recent Chrome or Safari, and it isn't there when the page runs inside another one.
+With `?record` at the end of the address, the page gets a **Record** button. It saves the picture and the sound as an MP4 on your device, wide for a set or tall for Reels, for ten minutes at most. Nothing is uploaded. The video clips are off while it records, because they play in YouTube's own player. It needs a recent Chrome or Safari, and it isn't there when the page runs inside another one.
 
 Without it, nobody sees the button and none of its files load. `load.js` decides that.
 
@@ -64,7 +64,7 @@ Without it, nobody sees the button and none of its files load. `load.js` decides
 Put it in an iframe and send it levels from 0 to 1 while your music plays:
 
 ```html
-<iframe id="viz" src="…" allow="autoplay; microphone; fullscreen"></iframe>
+<iframe id="viz" src="…" allow="autoplay; fullscreen"></iframe>
 ```
 
 ```js

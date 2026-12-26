@@ -1,6 +1,6 @@
 // The Mac app: one window that shows this repository's page.
 // The page comes from a small server that only this Mac can reach, so everything a normal
-// browser allows (saved data, microphone, video) works here too.
+// browser allows (saved data, video) works here too.
 // The settings are in Info.plist, written by the Update file in the folder above.
 
 import AVFoundation
@@ -230,10 +230,9 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         panel.beginSheetModal(for: window) { completionHandler($0 == .OK ? panel.urls : nil) }
     }
 
-    func webView(_: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame _: WKFrameInfo, type: WKMediaCaptureType,
+    func webView(_: WKWebView, requestMediaCapturePermissionFor _: WKSecurityOrigin, initiatedByFrame _: WKFrameInfo, type _: WKMediaCaptureType,
                  decisionHandler: @escaping (WKPermissionDecision) -> Void) {
-        // macOS still asks once whether the app may use the microphone.
-        decisionHandler(origin.host == home.host && type == .microphone ? .grant : .prompt)
+        decisionHandler(.deny) // the page never needs the microphone or the camera
     }
 
     private func dialog(_ text: String, cancel: Bool, field: NSTextField? = nil, done: @escaping (Bool) -> Void) {
@@ -293,7 +292,7 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
             }
             const beat = await loudest(() => document.querySelector('#beat').click()), song = await loudest(wave)
             return JSON.stringify({ title: document.title, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, address: location.href, words: document.body.innerText.length, saves: kept, hidden: document.hidden, beat, song,
-              microphone: !!navigator.mediaDevices?.getUserMedia, webgl: !!document.createElement('canvas').getContext('webgl'), broken,
+              webgl: !!document.createElement('canvas').getContext('webgl'), broken,
               video: video ? video.readyState : null })
             """
             // The picture comes first, so it shows what someone sees before they press anything
