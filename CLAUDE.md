@@ -15,7 +15,7 @@ The README's "How it works" table says what each file does.
 
 ## Never
 
-- Upload or record sound. Files and the microphone stay on the device.
+- Upload or record sound. Files and the microphone stay on the device. The one exception is the Record button, a test that stays hidden behind `?record`: it saves a video with your song on the device, and never the microphone. Don't show it to everyone before this rule and `docs/requirements.md` are changed.
 - Change the messages described under "Use it with your own music" without changing the portfolio too. It depends on them.
 - Put anything private in this repository.
 
