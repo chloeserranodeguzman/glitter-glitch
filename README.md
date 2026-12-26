@@ -39,7 +39,9 @@ The app is a small window around this page. Its code is in `mac/App.swift`, and 
 | `lib/three.js` | The parts of [three.js](https://github.com/mrdoob/three.js) and [postprocessing](https://github.com/pmndrs/postprocessing) that `air.js` uses. `lib/README.md` says how to update it |
 | `clips.js` | The list of episodes, and the YouTube player that sits behind the see-through canvas |
 | `app.js` | Buttons, pointer and the frame loop |
-| `index.html` | The page. It checks for newer files on every visit, so changes show up right away |
+| `index.html` | The page, and at the top a list of what it may load. Anything new from another site has to be added there, or the browser refuses it |
+| `load.js` | Checks for newer files on every visit, so changes show up right away, then loads them in order |
+| `start.css` | Keeps the page dark and empty until `style.css` is there |
 
 The lettering is [Sedgwick Ave Display](https://fonts.google.com/specimen/Sedgwick+Ave+Display), a graffiti handstyle by Pedro Vergani and Kevin Burke. Its licence, the SIL Open Font License, allows paid work such as gigs, videos and merch. The one thing it forbids is selling the font file by itself. The licence is in `fonts/OFL.txt`.
 
