@@ -3,9 +3,15 @@
 need() { command -v "$1" >/dev/null || { echo "$1 is missing. $2"; exit 1; }; }
 need node "Install it from https://nodejs.org."
 
-# There are no tests here yet. This only catches code a browser could not read.
+[ -d node_modules/playwright-core ] && [ -d node_modules/axe-core ] || { echo "The test tools are missing. Run: npm ci"; exit 1; }
+[ -d "/Applications/Google Chrome.app" ] || { echo "Google Chrome is missing. The page is tested in it. Install it from https://www.google.com/chrome."; exit 1; }
+
+# Code a browser could not read
 bad=0
 for file in $(git ls-files '*.js'); do
   node --check "$file" || bad=1
 done
-exit $bad
+[ $bad -eq 0 ] || exit 1
+
+# The rules, and the page itself in Chrome
+npm test --silent

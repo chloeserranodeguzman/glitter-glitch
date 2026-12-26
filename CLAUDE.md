@@ -28,7 +28,7 @@ The README's "How it works" table says what each file does.
 
 ## Before a push
 
-`sh .githooks/check` runs everything that has to pass. For now that is only that every script can be read. It also runs by itself before each push once this has been done in a copy of the project:
+`sh .githooks/check` runs everything that has to pass. Every script can be read, and `npm test` passes, with no accessibility problems. It also runs by itself before each push once this has been done in a copy of the project:
 
 ```bash
 git config core.hooksPath .githooks

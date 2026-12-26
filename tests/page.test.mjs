@@ -2,6 +2,7 @@
 // YouTube, Google Fonts and the microphone are stand-ins, so the tests need no internet and no permission.
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { chromium } from 'playwright-core';
 import { serve } from './server.mjs';
@@ -10,6 +11,7 @@ const SIZES = {
   laptop: { viewport: { width: 1280, height: 800 } },
   phone: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
 };
+const AXE = readFileSync(new URL('../node_modules/axe-core/axe.min.js', import.meta.url), 'utf8');
 let site, browser;
 before(async () => { site = await serve(); browser = await chromium.launch({ channel: 'chrome', args: ['--mute-audio'] }); });
 after(async () => { await browser?.close(); site?.close(); });
@@ -109,6 +111,13 @@ for (const size of Object.keys(SIZES)) describe(size, () => {
     await press(page, '#beat'); await page.waitForTimeout(400);
     assert.notEqual(await picture(page), other);
     assert.deepEqual(wrong, []);
+    await context.close();
+  });
+
+  test('axe finds no accessibility problems', async () => {
+    const { page, context } = await open(size, { reducedMotion: 'reduce' });
+    await page.evaluate(AXE);
+    assert.deepEqual(await page.evaluate(async () => (await window.axe.run()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target)}`)), []);
     await context.close();
   });
 });
