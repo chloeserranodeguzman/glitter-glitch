@@ -264,6 +264,7 @@ const Visuals = (canvas) => {
     return to < parts;
   }
 
+  const CALM = .04, swell = { bass: 0, kick: 0 };
   let sparkle = 1, clear = 0, open = false, flow = 0, glitch = 0, last = 0, look = [0, 0];
   function use(prog, to, textures, numbers) {
     gl.useProgram(prog.p);
@@ -319,8 +320,11 @@ const Visuals = (canvas) => {
     mine = layer(mine, own, 0, .9988); own = [];
     force += ((hold ? 1 : 0) - force) * Rules.move(hold ? .25 : .06, dt);
     const flakes = air && sparkle > .01 ? air.draw(W, H, t, dt, sound, look) : null;
-    use(P.scene, scene, [['paint', paint.t], ['tag', tag], ['mine', mine.t], ...(flakes ? [['far', flakes.far], ['near_', flakes.near], ['glow', flakes.glow]] : [])], { deep: flakes ? 1 : 0, size: [W, H], look, hand, force, t, bass, mid, high, kick, flow, clear: clear * clear * (3 - 2 * clear), sparkle });
-    use(P.lens, null, [['scene', scene.t]], { size: [W, H], hand, force, t, bass, glitch });
+// The tag and the lens swell with the music, but slowly. When they followed every hit, bright letters swept over the dark wall
+    // more than three times a second, and that can give people with photosensitive epilepsy a seizure (WCAG 2.3.1)
+    for (const k in swell) swell[k] += (sound[k] - swell[k]) * Rules.move(CALM, dt);
+        use(P.scene, scene, [['paint', paint.t], ['tag', tag], ['mine', mine.t], ...(flakes ? [['far', flakes.far], ['near_', flakes.near], ['glow', flakes.glow]] : [])], { deep: flakes ? 1 : 0, size: [W, H], look, hand, force, t, bass: swell.bass, mid, high, kick: swell.kick, flow, clear: clear * clear * (3 - 2 * clear), sparkle });
+    use(P.lens, null, [['scene', scene.t]], { size: [W, H], hand, force, t, bass: swell.bass, glitch });
   }
 
   // --- The visitor's can ---
