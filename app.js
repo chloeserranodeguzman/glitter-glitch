@@ -43,15 +43,18 @@
   else $('#full').remove();
 
   // Drag to spray; moving the pointer also shifts the layers, which gives the depth
-  let aim = [0, 0], down = false, px = 0, py = 0;
+  let aim = [0, 0];
+  const fingers = new Map(); // where each finger that sprays was last
   const spot = (e) => { const r = stage.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, 1 - (e.clientY - r.top) / r.height]; }; // while recording, the picture doesn't fill the window
-  stage.addEventListener('pointerdown', (e) => { down = true; stage.setPointerCapture(e.pointerId); [px, py] = spot(e); show.down(px, py); document.body.classList.add('sprayed'); run(); });
+  stage.addEventListener('pointerdown', (e) => { stage.setPointerCapture(e.pointerId); const at = spot(e); fingers.set(e.pointerId, at); show.down(...at); document.body.classList.add('sprayed'); run(); });
   stage.addEventListener('pointermove', (e) => {
     const [x, y] = spot(e); aim = [x - .5, y - .5];
-    if (down) { const n = Math.min(60, 1 + Math.hypot(x - px, y - py) / .006 | 0); for (let i = 1; i <= n; i++) show.move(px + (x - px) * i / n, py + (y - py) * i / n); }
-    [px, py] = [x, y];
+    if (!fingers.has(e.pointerId)) return;
+    const [px, py] = fingers.get(e.pointerId), n = Math.min(60, 1 + Math.hypot(x - px, y - py) / .006 | 0);
+    for (let i = 1; i <= n; i++) show.move(px + (x - px) * i / n, py + (y - py) * i / n);
+    fingers.set(e.pointerId, [x, y]);
   });
-  ['pointerup', 'pointercancel'].forEach((k) => stage.addEventListener(k, () => { down = false; show.up(); }));
+  ['pointerup', 'pointercancel'].forEach((k) => stage.addEventListener(k, (e) => { fingers.delete(e.pointerId); if (!fingers.size) show.up(); }));
 
   // A page that embeds this one can send its own music levels: { app, bass, mid, high }, each 0 to 1.
   // { app, stop: true } stops the sound playing in here.

@@ -182,6 +182,32 @@ test('nothing starts to play once the window is hidden', async () => {
   await context.close();
 });
 
+test('two fingers spray two lines, and one goes on when the other lifts', async () => {
+  // The visitor's own dots are the only ones with a strength of .9. Each dot is eight numbers: where across is the first
+  const first = (page) => page.addInitScript(() => {
+    const send = WebGL2RenderingContext.prototype.bufferData;
+    window.sprayed = [];
+    WebGL2RenderingContext.prototype.bufferData = function bufferData(to, data, ...more) {
+      if (data instanceof Float32Array && data.length % 8 === 0) for (let i = 0; i < data.length; i += 8) if (Math.abs(data[i + 7] - .9) < 1e-6) window.sprayed.push(data[i]);
+      return send.call(this, to, data, ...more);
+    };
+  });
+  const { page, context, wrong } = await open('phone', { first, reducedMotion: 'reduce' });
+  const cdp = await context.newCDPSession(page), touch = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const left = (y) => ({ id: 1, x: 60, y }), right = (y) => ({ id: 2, x: 330, y });
+  await touch('touchStart', left(300)); await touch('touchStart', left(300), right(300));
+  for (let y = 310; y <= 360; y += 10) await touch('touchMove', left(y), right(y));
+  await frames(page, 4);
+  const dots = await page.evaluate(() => [sprayed.filter((x) => x < .35).length, sprayed.filter((x) => x > .4 && x < .6).length, sprayed.filter((x) => x > .65).length]);
+  assert.ok(dots[0] && dots[2] && !dots[1], `left, middle and right: ${dots}`);
+  await touch('touchEnd', left(360)); await frames(page, 4); // the right one lifts
+  await page.evaluate(() => { sprayed.length = 0; });
+  await touch('touchMove', left(380)); await frames(page, 4);
+  assert.ok(await page.evaluate(() => sprayed.length > 0 && sprayed.every((x) => x < .35)));
+  assert.deepEqual(wrong, []);
+  await context.close();
+});
+
 test('recording is hidden: only ?record shows the button, and without it none of its files load', async () => {
   const files = (page) => page.evaluate(() => performance.getEntriesByType('resource').map((r) => new URL(r.name).pathname).filter((name) => /record|film|tap|mediabunny/.test(name)));
   const off = await open('laptop'), on = await open('laptop', { flag: '?record' });
