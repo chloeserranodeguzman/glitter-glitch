@@ -223,6 +223,27 @@ for (const size of Object.keys(SIZES)) test(`${size}: Play stays until the first
   await context.close();
 });
 
+for (const size of Object.keys(SIZES)) test(`${size}: while the controls are away, the page says how to get them back`, async () => {
+  const { page, context, wrong } = await open(size);
+  const seen = (what) => page.locator(what).evaluate((e) => +getComputedStyle(e).opacity);
+  const move = () => (size === 'phone' ? page.touchscreen.tap(200, 300) : page.mouse.move(200 + Math.random() * 50, 300));
+  await until(async () => await seen('#back') === 1, 'the way back before the first press');
+  const back = await page.locator('#back').boundingBox(), play = await page.locator('#beat').boundingBox();
+  assert.ok(back.y >= 0 && back.x >= 0 && back.x + back.width <= SIZES[size].viewport.width && back.y + back.height < play.y, 'it is on the screen and not over Play');
+  await move();
+  await until(async () => await seen('#back') === 0, 'the way back to leave when the controls are there');
+  await page.evaluate(() => document.querySelector('#beat').click());
+  await until(async () => await seen('#panel') === 0 && await seen('#back') === 1, 'the way back after the first press');
+  await move();
+  await until(async () => await seen('#panel') === 1 && await seen('#back') === 0, 'the controls to be back');
+  await page.keyboard.press('Tab'); // the keyboard keeps the controls, so there is nothing to bring back
+  await page.waitForFunction(() => document.body.classList.contains('idle'));
+  await frames(page, 5);
+  assert.equal(await seen('#back'), 0);
+  assert.deepEqual(wrong, []);
+  await context.close();
+});
+
 test('recording is hidden: only ?record shows the button, and without it none of its files load', async () => {
   const files = (page) => page.evaluate(() => performance.getEntriesByType('resource').map((r) => new URL(r.name).pathname).filter((name) => /record|film|tap|mediabunny/.test(name)));
   const off = await open('laptop'), on = await open('laptop', { flag: '?record' });
