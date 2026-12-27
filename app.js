@@ -43,30 +43,38 @@
   else $('#full').remove();
 
   // Drag to spray; moving the pointer also shifts the layers, which gives the depth
-  let aim = [0, 0], down = false, px = 0, py = 0;
+  let aim = [0, 0];
+  const fingers = new Map(); // where each finger that sprays was last
   const spot = (e) => { const r = stage.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, 1 - (e.clientY - r.top) / r.height]; }; // while recording, the picture doesn't fill the window
-  stage.addEventListener('pointerdown', (e) => { down = true; stage.setPointerCapture(e.pointerId); [px, py] = spot(e); show.down(px, py); document.body.classList.add('sprayed'); run(); });
+  stage.addEventListener('pointerdown', (e) => { stage.setPointerCapture(e.pointerId); const at = spot(e); fingers.set(e.pointerId, at); show.down(...at); document.body.classList.add('sprayed'); run(); });
   stage.addEventListener('pointermove', (e) => {
     const [x, y] = spot(e); aim = [x - .5, y - .5];
-    if (down) { const n = Math.min(60, 1 + Math.hypot(x - px, y - py) / .006 | 0); for (let i = 1; i <= n; i++) show.move(px + (x - px) * i / n, py + (y - py) * i / n); }
-    [px, py] = [x, y];
+    if (!fingers.has(e.pointerId)) return;
+    const [px, py] = fingers.get(e.pointerId), n = Math.min(60, 1 + Math.hypot(x - px, y - py) / .006 | 0);
+    for (let i = 1; i <= n; i++) show.move(px + (x - px) * i / n, py + (y - py) * i / n);
+    fingers.set(e.pointerId, [x, y]);
   });
-  ['pointerup', 'pointercancel'].forEach((k) => stage.addEventListener(k, () => { down = false; show.up(); }));
+  ['pointerup', 'pointercancel'].forEach((k) => stage.addEventListener(k, (e) => { fingers.delete(e.pointerId); if (!fingers.size) show.up(); }));
 
   // A page that embeds this one can send its own music levels: { app, bass, mid, high }, each 0 to 1.
   // { app, stop: true } stops the sound playing in here.
   addEventListener('message', (e) => {
     const said = Rules.message(e.data);
-    if (said?.stop && Sound.source !== 'none') { Sound.stop(); refresh(); }
-    if (said?.levels) { Sound.levels(said.levels, performance.now()); run(); }
+    if (said?.stop && Sound.busy) { Sound.stop(); refresh(); }
+    if (said?.levels) { begun(); Sound.levels(said.levels, performance.now()); run(); }
   });
+
+  // Play stays in sight until the first press, or until the page around this one plays music
+  const begun = () => document.body.classList.remove('waiting');
+  document.body.classList.add('waiting');
 
   // The controls step aside after three seconds without a move, a tap or a key. style.css keeps them while the keyboard or the mouse is on them.
   let rest = 0;
   const wake = () => { document.body.classList.remove('idle'); clearTimeout(rest); rest = setTimeout(() => document.body.classList.add('idle'), 3000); };
   // A tap that brings the controls back must not press the one that was hidden under the finger.
   let blind = false;
-  addEventListener('pointerdown', () => { blind = document.body.classList.contains('idle'); }, true);
+  addEventListener('pointerdown', (e) => { const { classList } = document.body; blind = classList.contains('idle') && !(classList.contains('waiting') && e.target.closest('#beat')); }, true);
+  ['pointerdown', 'click'].forEach((k) => addEventListener(k, begun, true)); // a button pressed with the keyboard only gives a click
   addEventListener('keydown', () => { blind = false; }, true);
   ['mousedown', 'click'].forEach((k) => addEventListener(k, (e) => { if (blind && e.target.closest('#panel,#credit')) { e.preventDefault(); e.stopPropagation(); } }, true));
   ['pointermove', 'pointerdown', 'keydown', 'focusin'].forEach((k) => addEventListener(k, wake, { passive: true }));
@@ -96,5 +104,5 @@
   // The Record button, hidden behind a flag: load.js says when its files are there
   if (typeof Film === 'function') film = Film({ stage, show, clips, say, run, two });
   stage.addEventListener('webglcontextlost', () => location.reload());
-  document.addEventListener('visibilitychange', () => { if (document.hidden) film?.save(); /* nothing is drawn while the window is hidden */ if (document.hidden && Sound.source !== 'none') { Sound.stop(); refresh(); } if (!document.hidden) still(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) film?.save(); /* nothing is drawn while the window is hidden */ if (document.hidden && Sound.busy) { Sound.stop(); refresh(); } if (!document.hidden) still(); });
 })();

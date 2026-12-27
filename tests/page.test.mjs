@@ -43,13 +43,14 @@ async function context(size, options) {
   await it.route('https://www.youtube-nocookie.com/**', (route) => route.fulfill({ contentType: 'text/html', body: '<!DOCTYPE html><title>Clip</title>' }));
   return it;
 }
-async function open(size, { broken, flag = '', ...options } = {}) { // broken: it can't make videos. flag: what comes after the address
+async function open(size, { broken, first, flag = '', ...options } = {}) { // broken: it can't make videos. first: what to change before the page opens. flag: what comes after the address
   const it = await context(size, options), page = await it.newPage(), wrong = [];
   page.setDefaultTimeout(60_000);
   page.on('console', (m) => { if (m.type() === 'error') wrong.push(m.text()); });
   page.on('pageerror', (e) => wrong.push(`${e}`));
   page.on('response', (r) => { if (r.status() >= 400) wrong.push(`${r.status()} ${r.url()}`); });
   if (broken) await page.addInitScript(() => { delete window.VideoEncoder; });
+  if (first) await first(page);
   await page.goto(site.address + flag);
   await page.waitForFunction(() => document.querySelector('#stage').width > 300); // app.js has started
   return { page, context: it, wrong };
@@ -136,6 +137,90 @@ for (const size of Object.keys(SIZES)) describe(size, () => {
     assert.deepEqual(await page.evaluate(async () => (await window.axe.run()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target)}`)), []);
     await context.close();
   });
+});
+
+// On a slow device the sound takes a moment to start. This makes it take one here too, and counts the beat's timers.
+const slowSound = (page) => page.addInitScript(() => {
+  const start = AudioContext.prototype.resume, set = window.setInterval, clear = window.clearInterval;
+  window.started = 0; window.timers = new Set();
+  AudioContext.prototype.resume = async function resume() { await new Promise((done) => { setTimeout(done, 300); }); await start.call(this); window.started++; };
+  window.setInterval = (f, ms, ...more) => { const id = set(f, ms, ...more); if (ms < 1000) window.timers.add(id); return id; };
+  window.clearInterval = (id) => { window.timers.delete(id); clear(id); };
+});
+
+test('two quick presses on Play start one beat, and Stop ends it', async () => {
+  const { page, context, wrong } = await open('laptop', { first: slowSound, reducedMotion: 'reduce' });
+  await page.locator('#beat').dblclick();
+  await page.waitForFunction(() => started === 2 && Sound.source === 'beat');
+  assert.equal(await page.evaluate(() => timers.size), 1);
+  await press(page, '#beat');
+  assert.deepEqual(await page.evaluate(() => [Sound.source, timers.size]), ['none', 0]);
+  assert.deepEqual(wrong, []);
+  await context.close();
+});
+
+test('a song chosen while the beat starts plays alone', async () => {
+  const { page, context, wrong } = await open('laptop', { first: slowSound, reducedMotion: 'reduce' });
+  await page.locator('#beat').click();
+  await page.locator('#song').setInputFiles(song(30));
+  await page.waitForFunction(() => started === 2 && Sound.source === 'song'); await frames(page, 10);
+  assert.deepEqual(await page.evaluate(() => [Sound.source, timers.size]), ['song', 0]);
+  assert.deepEqual(wrong, []);
+  await context.close();
+});
+
+test('nothing starts to play once the window is hidden', async () => {
+  const { page, context, wrong } = await open('laptop', { first: slowSound, reducedMotion: 'reduce' });
+  for (const [n, start] of [() => page.locator('#beat').click(), () => page.locator('#song').setInputFiles(song(30))].entries()) {
+    await start();
+    await page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; });
+    await page.waitForFunction((so) => started === so, n + 1); await frames(page, 10);
+    assert.deepEqual(await page.evaluate(() => [Sound.source, timers.size]), ['none', 0]);
+    assert.equal(await page.locator('#note').textContent(), '', 'it is not a mistake, so it says nothing');
+  }
+  assert.deepEqual(wrong, []);
+  await context.close();
+});
+
+test('two fingers spray two lines, and one goes on when the other lifts', async () => {
+  // The visitor's own dots are the only ones with a strength of .9. Each dot is eight numbers: where across is the first
+  const first = (page) => page.addInitScript(() => {
+    const send = WebGL2RenderingContext.prototype.bufferData;
+    window.sprayed = [];
+    WebGL2RenderingContext.prototype.bufferData = function bufferData(to, data, ...more) {
+      if (data instanceof Float32Array && data.length % 8 === 0) for (let i = 0; i < data.length; i += 8) if (Math.abs(data[i + 7] - .9) < 1e-6) window.sprayed.push(data[i]);
+      return send.call(this, to, data, ...more);
+    };
+  });
+  const { page, context, wrong } = await open('phone', { first, reducedMotion: 'reduce' });
+  const cdp = await context.newCDPSession(page), touch = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const left = (y) => ({ id: 1, x: 60, y }), right = (y) => ({ id: 2, x: 330, y });
+  await touch('touchStart', left(300)); await touch('touchStart', left(300), right(300));
+  for (let y = 310; y <= 360; y += 10) await touch('touchMove', left(y), right(y));
+  await frames(page, 4);
+  const dots = await page.evaluate(() => [sprayed.filter((x) => x < .35).length, sprayed.filter((x) => x > .4 && x < .6).length, sprayed.filter((x) => x > .65).length]);
+  assert.ok(dots[0] && dots[2] && !dots[1], `left, middle and right: ${dots}`);
+  await touch('touchEnd', left(360)); await frames(page, 4); // the right one lifts
+  await page.evaluate(() => { sprayed.length = 0; });
+  await touch('touchMove', left(380)); await frames(page, 4);
+  assert.ok(await page.evaluate(() => sprayed.length > 0 && sprayed.every((x) => x < .35)));
+  assert.deepEqual(wrong, []);
+  await context.close();
+});
+
+for (const size of Object.keys(SIZES)) test(`${size}: Play stays until the first press, then the controls step aside`, async () => {
+  const { page, context, wrong } = await open(size);
+  const seen = (what) => page.locator(what).evaluate((e) => { let all = 1; for (; e; e = e.parentElement) all *= getComputedStyle(e).opacity; return all; });
+  await page.waitForFunction(() => document.body.classList.contains('idle'));
+  await until(async () => await seen('#glitch') === 0, 'the other controls to step aside');
+  assert.equal(await seen('#beat'), 1);
+  const box = await page.locator('#beat').boundingBox(), at = [box.x + box.width / 2, box.y + box.height / 2];
+  if (size === 'phone') await page.touchscreen.tap(...at); else await page.mouse.click(...at);
+  await page.waitForFunction(() => Sound.source === 'beat'); // the first press counts
+  await page.mouse.move(300, 300);
+  await until(async () => await seen('#beat') === 0, 'Play to step aside too');
+  assert.deepEqual(wrong, []);
+  await context.close();
 });
 
 test('recording is hidden: only ?record shows the button, and without it none of its files load', async () => {
@@ -261,6 +346,7 @@ test('inside another page: it follows the levels, says what plays, and stops whe
   assert.equal(await inside.locator('#record').count(), 0, 'the sound is outside, so there is nothing to record here');
   await send({ bass: .9, mid: .5, high: .4 });
   await inside.waitForFunction(() => { const s = Sound.read(performance.now()); return s.on && s.bass > .3; });
+  assert.equal(await inside.evaluate(() => document.body.classList.contains('waiting')), false, 'music from outside counts too, so Play does not stay in the way');
   await page.mouse.move(400, 300);
   await inside.locator('#beat').click();
   await page.waitForFunction(() => heard.some((d) => d.app === 'glitter-glitch' && d.source === 'beat'));
