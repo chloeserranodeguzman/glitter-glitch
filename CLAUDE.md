@@ -38,6 +38,8 @@ The hook tests what is committed, in a clean copy when the folder has other chan
 
 After the push, the pull request shows "Mac check" on GitHub. A commit made on GitHub, such as with "Update branch", has none until you run `git fetch` and `sh .githooks/tell-github <commit>`.
 
+`mac/install.sh` is the same in Cratebender, Flowstate, Glitter Glitch and Portfolio, and each app's own settings are in its Update file. Change it in the `crate-bender` repository first, then run `sh mac/shared.sh copy` here. The check before a push says when the copy is behind. To try the installer without touching the app you use: `TRY_IN="$(mktemp -d)" "./Update Glitter Glitch.command" --local`.
+
 Tests that fail at random:
 
 - A bug fix starts with a test that fails without it.

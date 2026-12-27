@@ -6,6 +6,9 @@ need node "Install it from https://nodejs.org."
 [ -d node_modules/playwright-core ] && [ -d node_modules/axe-core ] || { echo "The test tools are missing. Run: npm ci"; exit 1; }
 [ -d "/Applications/Google Chrome.app" ] || { echo "Google Chrome is missing. The page is tested in it. Install it from https://www.google.com/chrome."; exit 1; }
 
+# Whether the Mac installer is still the same as in the other apps
+sh mac/shared.sh || exit 1
+
 # Code a browser could not read
 bad=0
 for file in $(git ls-files '*.js'); do
