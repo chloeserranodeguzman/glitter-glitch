@@ -208,6 +208,21 @@ test('two fingers spray two lines, and one goes on when the other lifts', async 
   await context.close();
 });
 
+for (const size of Object.keys(SIZES)) test(`${size}: Play stays until the first press, then the controls step aside`, async () => {
+  const { page, context, wrong } = await open(size);
+  const seen = (what) => page.locator(what).evaluate((e) => { let all = 1; for (; e; e = e.parentElement) all *= getComputedStyle(e).opacity; return all; });
+  await page.waitForFunction(() => document.body.classList.contains('idle'));
+  await until(async () => await seen('#glitch') === 0, 'the other controls to step aside');
+  assert.equal(await seen('#beat'), 1);
+  const box = await page.locator('#beat').boundingBox(), at = [box.x + box.width / 2, box.y + box.height / 2];
+  if (size === 'phone') await page.touchscreen.tap(...at); else await page.mouse.click(...at);
+  await page.waitForFunction(() => Sound.source === 'beat'); // the first press counts
+  await page.mouse.move(300, 300);
+  await until(async () => await seen('#beat') === 0, 'Play to step aside too');
+  assert.deepEqual(wrong, []);
+  await context.close();
+});
+
 test('recording is hidden: only ?record shows the button, and without it none of its files load', async () => {
   const files = (page) => page.evaluate(() => performance.getEntriesByType('resource').map((r) => new URL(r.name).pathname).filter((name) => /record|film|tap|mediabunny/.test(name)));
   const off = await open('laptop'), on = await open('laptop', { flag: '?record' });
@@ -331,6 +346,7 @@ test('inside another page: it follows the levels, says what plays, and stops whe
   assert.equal(await inside.locator('#record').count(), 0, 'the sound is outside, so there is nothing to record here');
   await send({ bass: .9, mid: .5, high: .4 });
   await inside.waitForFunction(() => { const s = Sound.read(performance.now()); return s.on && s.bass > .3; });
+  assert.equal(await inside.evaluate(() => document.body.classList.contains('waiting')), false, 'music from outside counts too, so Play does not stay in the way');
   await page.mouse.move(400, 300);
   await inside.locator('#beat').click();
   await page.waitForFunction(() => heard.some((d) => d.app === 'glitter-glitch' && d.source === 'beat'));

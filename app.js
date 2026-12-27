@@ -61,15 +61,20 @@
   addEventListener('message', (e) => {
     const said = Rules.message(e.data);
     if (said?.stop && Sound.busy) { Sound.stop(); refresh(); }
-    if (said?.levels) { Sound.levels(said.levels, performance.now()); run(); }
+    if (said?.levels) { begun(); Sound.levels(said.levels, performance.now()); run(); }
   });
+
+  // Play stays in sight until the first press, or until the page around this one plays music
+  const begun = () => document.body.classList.remove('waiting');
+  document.body.classList.add('waiting');
 
   // The controls step aside after three seconds without a move, a tap or a key. style.css keeps them while the keyboard or the mouse is on them.
   let rest = 0;
   const wake = () => { document.body.classList.remove('idle'); clearTimeout(rest); rest = setTimeout(() => document.body.classList.add('idle'), 3000); };
   // A tap that brings the controls back must not press the one that was hidden under the finger.
   let blind = false;
-  addEventListener('pointerdown', () => { blind = document.body.classList.contains('idle'); }, true);
+  addEventListener('pointerdown', (e) => { const { classList } = document.body; blind = classList.contains('idle') && !(classList.contains('waiting') && e.target.closest('#beat')); }, true);
+  ['pointerdown', 'click'].forEach((k) => addEventListener(k, begun, true)); // a button pressed with the keyboard only gives a click
   addEventListener('keydown', () => { blind = false; }, true);
   ['mousedown', 'click'].forEach((k) => addEventListener(k, (e) => { if (blind && e.target.closest('#panel,#credit')) { e.preventDefault(); e.stopPropagation(); } }, true));
   ['pointermove', 'pointerdown', 'keydown', 'focusin'].forEach((k) => addEventListener(k, wake, { passive: true }));

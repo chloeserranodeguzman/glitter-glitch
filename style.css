@@ -21,6 +21,11 @@ button,.button,.tag{display:inline-flex;align-items:center;gap:8px;min-height:44
 /* The picture has the screen to itself when nobody is using the controls */
 #panel,#credit{transition:opacity .5s}
 .idle:not(:has(:is(#panel,#credit) :focus-visible)) :is(#panel,#credit){opacity:0;pointer-events:none}
+/* Before the first press Play stays, in its own place, so there is always something to start with */
+.waiting #panel>*{transition:opacity .5s}
+.waiting.idle:not(:has(:is(#panel,#credit) :focus-visible)) #panel{opacity:1}
+.waiting.idle:not(:has(:is(#panel,#credit) :focus-visible)) #panel:not(:hover)>:not(#beat){opacity:0}
+.waiting.idle #beat{pointer-events:auto}
 /* A finger leaves :hover behind on what it tapped last, so only a real pointer keeps them */
 @media(hover:hover){.idle :is(#panel,#credit):hover{opacity:1!important;pointer-events:auto!important}}
 /* A little light on each switch, so on and off don't depend on telling green from blue */
