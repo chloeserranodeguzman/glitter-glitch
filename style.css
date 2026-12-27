@@ -28,6 +28,10 @@ button,.button,.tag{display:inline-flex;align-items:center;gap:8px;min-height:44
 .waiting.idle #beat{pointer-events:auto}
 /* A finger leaves :hover behind on what it tapped last, so only a real pointer keeps them */
 @media(hover:hover){.idle :is(#panel,#credit):hover{opacity:1!important;pointer-events:auto!important}}
+/* While the controls are away, this says how to get them back. It is there exactly when they are not, in the free strip above the camcorder's frame */
+#back{position:fixed;left:50%;top:12px;translate:-50% 0;margin:0;padding:6px 12px;white-space:nowrap;background:var(--ink);color:#fff;pointer-events:none;opacity:0;transition:opacity .5s}
+.idle:not(:has(:is(#panel,#credit) :focus-visible)) #back{opacity:1}
+@media(hover:hover){.idle:has(:is(#panel,#credit):hover) #back{opacity:0!important}}
 /* A little light on each switch, so on and off don't depend on telling green from blue */
 :is(#video,#glitch,#glitter)::before{content:"";flex:none;width:10px;height:10px;border:2px solid var(--ink)}
 :is(#video,#glitch,#glitter)[aria-pressed=true]::before{background:var(--ink)}
