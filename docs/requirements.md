@@ -16,10 +16,6 @@ The first version is done. The next step works when it looks good on camera behi
 - Play video clips behind the graffiti
 - Run inside another website and follow its music
 
-Later:
-
-- Open as a Mac app
-
 ## Nonfunctional requirements
 
 - Never upload or record your songs
@@ -27,7 +23,3 @@ Later:
 - Lower the picture quality on slower devices to keep moving
 - Work on a computer and a phone without errors
 - Stay smooth on a real screen, with your own song
-
-Later:
-
-- Use a font that may be sold, before any paid use

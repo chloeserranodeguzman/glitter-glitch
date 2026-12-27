@@ -148,7 +148,7 @@ const Visuals = (canvas) => {
     return { t, f, w, h };
   }
 
-  const pace = Rules.Pace();
+  const pace = Rules.Pace(), ticks = Rules.Ticks();
 
   let W = 0, H = 0, fixed = null, paint, spare, scene, mine; // fixed: the size of a recording, whatever the window does
   function fit() {
@@ -290,7 +290,8 @@ const Visuals = (canvas) => {
     const { bass, mid, high, kick, beat, on } = sound;
     clear = Math.min(1, Math.max(0, clear + (open ? dt : -dt) * .8));
     flow += dt * (.35 + bass * 1.1 + mid * .5);
-    look[0] += (aim[0] - look[0]) * .06; look[1] += (aim[1] - look[1]) * .06;
+    const near = Rules.move(.06, dt), n = ticks(dt); // n: how many times the paint fades and the cans spray in this picture
+    look[0] += (aim[0] - look[0]) * near; look[1] += (aim[1] - look[1]) * near;
     if (beat) { if (Math.random() < .55) doodle(); else splat(); if (Math.random() < .55) glitch = 1; }
     glitch = mode.glitch ? Math.max(on ? 0 : .12, glitch * (1 - dt * 4.5)) : 0;
     sparkle += ((mode.glitter ? 1 : 0) - sparkle) * Math.min(1, dt * 6);
@@ -299,7 +300,7 @@ const Visuals = (canvas) => {
       const speed = .5 + mid * 1.7; c.a += dt * speed;
       const x = .5 + .44 * Math.sin(c.a * (.9 + c.i * .23) + c.i * 2), y = .54 + .36 * Math.sin(c.a * (1.27 - c.i * .17) + c.i);
       if (beat && Math.random() < .3) c.ink = Math.random() * INKS.length | 0;
-      const push = on ? mid : .22, steps = 4;
+      const push = on ? mid : .22, steps = 4 * n;
       for (let k = 1; k <= steps; k++) if (push > .2) puff(c.x + (x - c.x) * k / steps, c.y + (y - c.y) * k / steps, .03 + push * .05, INKS[c.ink], 9);
       c.x = x; c.y = y;
     });
@@ -309,14 +310,14 @@ const Visuals = (canvas) => {
 
     const layer = (from, dots, push, keep) => { // fade what was there, then add this frame's dots
       gl.disable(gl.BLEND);
-      use(P.fade, spare, [['paint', from.t]], { t, push, keep });
-      const to = spare; spare = from;
+      let to = from;
+      for (let i = 0; i < n; i++) { use(P.fade, spare, [['paint', to.t]], { t, push, keep }); [to, spare] = [spare, to]; }
       if (dots.length) stamp(to, dots);
       return to;
     };
     paint = layer(paint, list, .0015 + .009 * bass, .9945); list = [];
     mine = layer(mine, own, 0, .9988); own = [];
-    force += ((hold ? 1 : 0) - force) * (hold ? .25 : .06);
+    force += ((hold ? 1 : 0) - force) * Rules.move(hold ? .25 : .06, dt);
     const flakes = air && sparkle > .01 ? air.draw(W, H, t, dt, sound, look) : null;
     use(P.scene, scene, [['paint', paint.t], ['tag', tag], ['mine', mine.t], ...(flakes ? [['far', flakes.far], ['near_', flakes.near], ['glow', flakes.glow]] : [])], { deep: flakes ? 1 : 0, size: [W, H], look, hand, force, t, bass, mid, high, kick, flow, clear: clear * clear * (3 - 2 * clear), sparkle });
     use(P.lens, null, [['scene', scene.t]], { size: [W, H], hand, force, t, bass, glitch });
@@ -343,6 +344,7 @@ const Visuals = (canvas) => {
 
   return {
     draw, write,
+    settle(mode) { sparkle = mode.glitter ? 1 : 0; }, // at once, for when nothing moves
     open(yes) { open = yes; }, // let a video behind the canvas show through
     frame(size) { fixed = size; if (size) { open = false; clear = 0; } pace.pardon(); }, // [width, height] while recording, with a solid wall from the first picture on. null afterwards
     down(x, y) { hold = true; hand = [x, y]; ink = Math.floor(ink) + 1; spray(x, y, true); },

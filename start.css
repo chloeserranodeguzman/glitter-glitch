@@ -1,3 +1,6 @@
 /* Until style.css has loaded: a dark, empty page */
 html{background:#12061f}
 body{visibility:hidden}
+/* When something is missing: only words, which can always be read */
+.broken main{display:none}
+#broken:not([hidden]),noscript .broken{visibility:visible;position:fixed;inset:0;display:grid;place-content:center;margin:0;padding:24px;font:600 20px/1.4 system-ui,sans-serif;text-align:center;color:#fff}

@@ -37,10 +37,12 @@ let site, browser;
 before(async () => { site = await serve(); browser = await chromium.launch({ channel: 'chrome', args: ['--mute-audio'] }); });
 after(async () => { await browser?.close(); site?.close(); });
 
-async function context(size, options) {
+async function context(size, { clips = true, ...options } = {}) { // clips: false gives an error page instead of a clip
   const it = await fresh({ ...SIZES[size], ...options });
   await it.route('https://fonts.googleapis.com/**', (route) => route.fulfill({ contentType: 'text/css', body: '' }));
-  await it.route('https://www.youtube-nocookie.com/**', (route) => route.fulfill({ contentType: 'text/html', body: '<!DOCTYPE html><title>Clip</title>' }));
+  // YouTube's player says how it is doing once the page around it asks
+  const player = clips ? `<!DOCTYPE html><title>Clip</title><script>addEventListener('message', (e) => { if (/listening/.test(e.data)) parent.postMessage(JSON.stringify({ event: 'infoDelivery', info: { playerState: 1 } }), '*'); });</script>` : '<!DOCTYPE html><title>Clip</title>An error page';
+  await it.route('https://www.youtube-nocookie.com/**', (route) => route.fulfill({ contentType: 'text/html', body: player }));
   return it;
 }
 async function open(size, { broken, first, flag = '', ...options } = {}) { // broken: it can't make videos. first: what to change before the page opens. flag: what comes after the address
@@ -127,6 +129,24 @@ for (const size of Object.keys(SIZES)) describe(size, () => {
     const other = await picture(page);
     await press(page, '#beat');
     await until(async () => await picture(page) !== other, 'the picture to move with the beat');
+    assert.deepEqual(wrong, []);
+    await context.close();
+  });
+
+  test('with less motion the wall comes to rest again after the sound, and a switch starts nothing', async () => {
+    const { page, context, wrong } = await open(size, { reducedMotion: 'reduce' });
+    await page.waitForFunction(() => document.fonts.check('100px Tag')); await frames(page, 10);
+    const resting = async () => { const was = await picture(page); await frames(page, 20); return await picture(page) === was; };
+    const before = await picture(page);
+    await press(page, '#glitter');
+    await until(async () => await picture(page) !== before, 'the wall without glitter');
+    await frames(page, 5);
+    assert.ok(await resting(), 'the switch only drew one new picture');
+    await press(page, '#beat');
+    await page.waitForFunction(() => Sound.source === 'beat');
+    await until(async () => !await resting(), 'the picture to move with the beat');
+    await press(page, '#beat');
+    await until(resting, 'the wall to be still again');
     assert.deepEqual(wrong, []);
     await context.close();
   });
@@ -354,4 +374,50 @@ test('inside another page: it follows the levels, says what plays, and stops whe
   await page.waitForFunction(() => heard.at(-1).source === 'none');
   assert.equal(await inside.evaluate(() => Sound.source), 'none');
   await it.close();
+});
+
+test('a clip that can’t load never shows, and the page says so', async () => {
+  const { page, context } = await open('laptop', { clips: false });
+  await page.locator('#note', { hasText: 'The clip couldn’t load' }).waitFor();
+  assert.equal(await page.locator('#clip iframe').count(), 0);
+  assert.equal(await page.locator('#video').getAttribute('aria-pressed'), 'false');
+  await context.close();
+});
+
+test('without one of its files, or without JavaScript, the page says what is wrong', async () => {
+  for (const [lost, options, words] of [['**/audio.js', {}, /Part of this page didn’t load/], ['**/style.css', {}, /Part of this page didn’t load/], [null, { javaScriptEnabled: false }, /JavaScript, and it is off/]]) {
+    const it = await context('phone', options), page = await it.newPage();
+    if (lost) await it.route(lost, (route) => route.abort());
+    await page.goto(site.address);
+    const said = page.getByText(words);
+    await said.waitFor();
+    assert.ok(!await page.locator('#panel').isVisible(), `${lost}: no buttons that do nothing`);
+    await it.close();
+  }
+});
+
+test('your song is named, and one that is paused from outside can go on', async () => {
+  const { page, context, wrong } = await open('laptop');
+  await page.evaluate(() => { window.players = []; const Real = Audio; window.Audio = function (...a) { const p = new Real(...a); p.loop = true; window.players.push(p); return p; }; });
+  await page.locator('#song').setInputFiles(song());
+  await page.locator('#note', { hasText: /^Playing \S+/ }).waitFor();
+  assert.equal(await page.locator('#beat').textContent(), 'Stop the song');
+  await page.evaluate(() => window.players[0].pause());
+  await page.locator('#beat', { hasText: 'Play the song' }).waitFor();
+  await press(page, '#beat');
+  await page.locator('#beat', { hasText: 'Stop the song' }).waitFor();
+  assert.equal(await page.evaluate(() => window.players[0].paused), false);
+  await press(page, '#beat');
+  assert.equal(await source(page), 'none');
+  assert.deepEqual(wrong, []);
+  await context.close();
+});
+
+test('the tag is still on the wall when the page starts again after losing its graphics', async () => {
+  const { page, context } = await open('laptop');
+  await page.locator('#tag').fill('HELLO');
+  await Promise.all([page.waitForEvent('load'), page.evaluate(() => { document.querySelector('#stage').dispatchEvent(new Event('webglcontextlost')); })]);
+  await page.waitForFunction(() => document.querySelector('#stage').width > 300);
+  assert.equal(await page.locator('#tag').inputValue(), 'HELLO');
+  await context.close();
 });
