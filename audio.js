@@ -3,7 +3,7 @@
 // `kick`, which jumps to 1 on a beat and falls away.
 const Sound = (() => {
   let ctx, analyser, master, squash, tapped, taps = 0, bins, noise, timer, player, url;
-  let source = 'none', next = 0, step = 0;
+  let source = 'none', starting = null, next = 0, step = 0; // starting: the beat or song that is about to play. Whatever stops it or comes after it takes its place
   const peak = { bass: .3, mid: .2, high: .1 }, level = { bass: 0, mid: 0, high: 0, kick: 0 };
   let average = 0, lastKick = 0, sent = null, sentAt = 0;
   const ears = Rules.Ears();
@@ -60,7 +60,7 @@ const Sound = (() => {
     if (player) { player.pause(); player.element?.disconnect(); player = null; }
     if (url) { URL.revokeObjectURL(url); url = null; }
     if (ctx && !taps) ctx.suspend(); // a recording goes on in silence
-    source = 'none'; ears.forget();
+    source = 'none'; starting = null; ears.forget();
   }
 
   function listen(now) {
@@ -96,13 +96,22 @@ const Sound = (() => {
   return {
     read, stop,
     get source() { return source; },
-    async beat() { stop(); await wake(); source = 'beat'; step = 0; next = 0; schedule(); timer = setInterval(schedule, 50); },
+    get busy() { return source !== 'none' || !!starting; }, // playing, or about to
+    async beat() {
+      stop(); const mine = starting = {};
+      await wake();
+      if (starting !== mine) return;
+      starting = null; source = 'beat'; step = 0; next = 0; schedule(); timer = setInterval(schedule, 50);
+    },
     async song(file, ended) {
-      stop(); await wake();
+      stop(); const mine = starting = {};
+      await wake();
+      if (starting !== mine) return;
       url = URL.createObjectURL(file); player = new Audio(url);
       player.element = ctx.createMediaElementSource(player); player.element.connect(master);
       player.onended = ended;
-      await player.play(); source = 'song';
+      try { await player.play(); } catch (e) { if (starting === mine) throw e; } // stopping it early is not a mistake
+      if (starting === mine) { starting = null; source = 'song'; }
     },
     // Gives everything that plays to `hear`, in pieces (see tap.js), until end()
     async tap(hear) {

@@ -43,13 +43,14 @@ async function context(size, options) {
   await it.route('https://www.youtube-nocookie.com/**', (route) => route.fulfill({ contentType: 'text/html', body: '<!DOCTYPE html><title>Clip</title>' }));
   return it;
 }
-async function open(size, { broken, flag = '', ...options } = {}) { // broken: it can't make videos. flag: what comes after the address
+async function open(size, { broken, first, flag = '', ...options } = {}) { // broken: it can't make videos. first: what to change before the page opens. flag: what comes after the address
   const it = await context(size, options), page = await it.newPage(), wrong = [];
   page.setDefaultTimeout(60_000);
   page.on('console', (m) => { if (m.type() === 'error') wrong.push(m.text()); });
   page.on('pageerror', (e) => wrong.push(`${e}`));
   page.on('response', (r) => { if (r.status() >= 400) wrong.push(`${r.status()} ${r.url()}`); });
   if (broken) await page.addInitScript(() => { delete window.VideoEncoder; });
+  if (first) await first(page);
   await page.goto(site.address + flag);
   await page.waitForFunction(() => document.querySelector('#stage').width > 300); // app.js has started
   return { page, context: it, wrong };
@@ -136,6 +137,49 @@ for (const size of Object.keys(SIZES)) describe(size, () => {
     assert.deepEqual(await page.evaluate(async () => (await window.axe.run()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target)}`)), []);
     await context.close();
   });
+});
+
+// On a slow device the sound takes a moment to start. This makes it take one here too, and counts the beat's timers.
+const slowSound = (page) => page.addInitScript(() => {
+  const start = AudioContext.prototype.resume, set = window.setInterval, clear = window.clearInterval;
+  window.started = 0; window.timers = new Set();
+  AudioContext.prototype.resume = async function resume() { await new Promise((done) => { setTimeout(done, 300); }); await start.call(this); window.started++; };
+  window.setInterval = (f, ms, ...more) => { const id = set(f, ms, ...more); if (ms < 1000) window.timers.add(id); return id; };
+  window.clearInterval = (id) => { window.timers.delete(id); clear(id); };
+});
+
+test('two quick presses on Play start one beat, and Stop ends it', async () => {
+  const { page, context, wrong } = await open('laptop', { first: slowSound, reducedMotion: 'reduce' });
+  await page.locator('#beat').dblclick();
+  await page.waitForFunction(() => started === 2 && Sound.source === 'beat');
+  assert.equal(await page.evaluate(() => timers.size), 1);
+  await press(page, '#beat');
+  assert.deepEqual(await page.evaluate(() => [Sound.source, timers.size]), ['none', 0]);
+  assert.deepEqual(wrong, []);
+  await context.close();
+});
+
+test('a song chosen while the beat starts plays alone', async () => {
+  const { page, context, wrong } = await open('laptop', { first: slowSound, reducedMotion: 'reduce' });
+  await page.locator('#beat').click();
+  await page.locator('#song').setInputFiles(song(30));
+  await page.waitForFunction(() => started === 2 && Sound.source === 'song'); await frames(page, 10);
+  assert.deepEqual(await page.evaluate(() => [Sound.source, timers.size]), ['song', 0]);
+  assert.deepEqual(wrong, []);
+  await context.close();
+});
+
+test('nothing starts to play once the window is hidden', async () => {
+  const { page, context, wrong } = await open('laptop', { first: slowSound, reducedMotion: 'reduce' });
+  for (const [n, start] of [() => page.locator('#beat').click(), () => page.locator('#song').setInputFiles(song(30))].entries()) {
+    await start();
+    await page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; });
+    await page.waitForFunction((so) => started === so, n + 1); await frames(page, 10);
+    assert.deepEqual(await page.evaluate(() => [Sound.source, timers.size]), ['none', 0]);
+    assert.equal(await page.locator('#note').textContent(), '', 'it is not a mistake, so it says nothing');
+  }
+  assert.deepEqual(wrong, []);
+  await context.close();
 });
 
 test('recording is hidden: only ?record shows the button, and without it none of its files load', async () => {

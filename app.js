@@ -57,7 +57,7 @@
   // { app, stop: true } stops the sound playing in here.
   addEventListener('message', (e) => {
     const said = Rules.message(e.data);
-    if (said?.stop && Sound.source !== 'none') { Sound.stop(); refresh(); }
+    if (said?.stop && Sound.busy) { Sound.stop(); refresh(); }
     if (said?.levels) { Sound.levels(said.levels, performance.now()); run(); }
   });
 
@@ -96,5 +96,5 @@
   // The Record button, hidden behind a flag: load.js says when its files are there
   if (typeof Film === 'function') film = Film({ stage, show, clips, say, run, two });
   stage.addEventListener('webglcontextlost', () => location.reload());
-  document.addEventListener('visibilitychange', () => { if (document.hidden) film?.save(); /* nothing is drawn while the window is hidden */ if (document.hidden && Sound.source !== 'none') { Sound.stop(); refresh(); } if (!document.hidden) still(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) film?.save(); /* nothing is drawn while the window is hidden */ if (document.hidden && Sound.busy) { Sound.stop(); refresh(); } if (!document.hidden) still(); });
 })();
