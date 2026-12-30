@@ -90,3 +90,16 @@ test('it finds the beat in a song, near the right moment, and none in a steady h
   assert.equal(listen(() => -95, 5).length, 0, 'silence has none');
   assert.equal(listen((t) => (t < 1 || t > 3 ? -30 : -95), 5).length, 2, 'sound that comes back is a beat');
 });
+
+test('the effects last as long at 30, 60 and 120 pictures a second', () => {
+  const after = (fps, seconds, f) => { let v = f(0); for (let i = 0; i < fps * seconds; i++) v = f(v, 1 / fps); return v; };
+  for (const fps of [30, 60, 120, 144]) {
+    const kick = after(fps, .35, (v, dt) => (dt ? v * Rules.keep(.9, dt) : 1)), eased = after(fps, .35, (v, dt) => (dt ? v + (1 - v) * Rules.move(.06, dt) : 0));
+    assert.ok(Math.abs(kick / .9 ** 21 - 1) < .1 && Math.abs(eased / (1 - .94 ** 21) - 1) < .1, `${fps}: ${kick} ${eased}`);
+    const ticks = Rules.Ticks(); let n = 0; for (let i = 0; i < fps * 10; i++) n += ticks(1 / fps);
+    assert.ok(Math.abs(n - 600) <= 1, `${fps}: ${n} steps in ten seconds`);
+  }
+  assert.equal(Rules.keep(.9, 1 / 60).toFixed(6), '0.900000');
+  assert.equal(Rules.move(.6, 1 / 60).toFixed(6), '0.600000');
+  assert.ok(Rules.Ticks()(3) <= 4, 'a long stop is not made up for all at once');
+});

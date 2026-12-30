@@ -5,6 +5,12 @@ const Rules = {
   // Which picture of the recording belongs to this moment, or null when it is already there
   slot(seconds, last) { const slot = Math.floor(seconds * Rules.FRAMES + .001); return slot > last ? slot : null; },
 
+  // Numbers in the effects are for sixty pictures a second. These make them last as long on a faster or slower screen.
+  keep: (part, dt) => part ** (dt * 60), // how much is left after dt seconds, of something that keeps this part in each picture
+  move: (part, dt) => 1 - (1 - part) ** (dt * 60), // how far it goes in dt seconds, for something that goes this part of the way in each picture
+  // How many sixtieths of a second went by since the last picture, in whole ones, and never many at once
+  Ticks() { let rest = .5; return (dt) => { rest += Math.min(4, dt * 60); const n = Math.floor(rest); rest -= n; return n; }; },
+
   // A message from the page around this one: { app, stop } or { app, bass, mid, high }. Anything else is not for us
   message(d) {
     if (!d || d.app !== 'glitter-glitch') return null;

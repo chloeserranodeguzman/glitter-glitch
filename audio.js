@@ -73,22 +73,24 @@ const Sound = (() => {
     }, now - lastKick > 230);
   }
 
+  let lastRead = 0;
   function read(now) {
+    const dt = lastRead && now > lastRead ? Math.min(.1, (now - lastRead) / 1000) : 1 / 60; lastRead = now;
     let raw = null, fresh = false;
     if (sent && now - sentAt < 400 && source === 'none') raw = sent;
     const own = source !== 'none' ? listen(now) : null;
     for (const k of ['bass', 'mid', 'high']) {
-      if (raw) peak[k] = Math.max(raw[k], peak[k] * .9985, .08); // quiet and loud songs fill the same range
+      if (raw) peak[k] = Math.max(raw[k], peak[k] * Rules.keep(.9985, dt), .08); // quiet and loud songs fill the same range
       const v = own ? own[k] : raw ? raw[k] / peak[k] : 0;
-      level[k] += (v - level[k]) * (v > level[k] ? .6 : .14);
+      level[k] += (v - level[k]) * Rules.move(v > level[k] ? .6 : .14, dt);
     }
     if (own) fresh = own.beat;
     else if (raw) {
       const b = raw.bass / peak.bass;
       fresh = b > average * 1.18 + .06 && now - lastKick > 230;
-      average += (b - average) * .12;
+      average += (b - average) * Rules.move(.12, dt);
     }
-    if (fresh) { lastKick = now; level.kick = 1; } else level.kick *= .9;
+    if (fresh) { lastKick = now; level.kick = 1; } else level.kick *= Rules.keep(.9, dt);
     level.beat = fresh; level.on = !!(own || raw);
     return level;
   }
@@ -103,13 +105,17 @@ const Sound = (() => {
       if (starting !== mine) return;
       starting = null; source = 'beat'; step = 0; next = 0; schedule(); timer = setInterval(schedule, 50);
     },
-    async song(file, ended) {
+    get paused() { return source === 'song' && !!player?.paused; },
+    resume: () => player.play(),
+    // ended: when it is over. changed: when it was paused or goes on, also from outside this page
+    async song(file, ended, changed) {
       stop(); const mine = starting = {};
       await wake();
       if (starting !== mine) return;
       url = URL.createObjectURL(file); player = new Audio(url);
       player.element = ctx.createMediaElementSource(player); player.element.connect(master);
       player.onended = ended;
+      player.onplay = player.onpause = () => { if (starting !== mine && source === 'song' && !player?.ended) changed(); }; // headphones and keyboards can pause it too
       try { await player.play(); } catch (e) { if (starting === mine) throw e; } // stopping it early is not a mistake
       if (starting === mine) { starting = null; source = 'song'; }
     },

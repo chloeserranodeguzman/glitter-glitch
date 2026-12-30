@@ -6,6 +6,7 @@
   if (!show) return say('This browser can’t draw WebGL, so there’s nothing to see here. Sorry!');
 
   const write = () => show.write($('#tag').value);
+  try { const kept = sessionStorage.getItem('tag'); if (kept !== null) { $('#tag').value = kept; sessionStorage.removeItem('tag'); } } catch { /* storage can be off */ }
   write();
   document.fonts.load('100px Tag').then(() => { write(); still(); }, () => {});
   // At most one new tag per frame, however fast someone types
@@ -19,7 +20,7 @@
 
   function refresh() {
     beat.setAttribute('aria-pressed', Sound.source === 'beat');
-    beat.textContent = Sound.source === 'none' ? 'Play the beat' : Sound.source === 'beat' ? 'Stop the beat' : 'Stop';
+    beat.textContent = Sound.source === 'none' ? 'Play the beat' : Sound.source === 'beat' ? 'Stop the beat' : Sound.paused ? 'Play the song' : 'Stop the song';
     if (parent !== window) parent.postMessage({ app: 'glitter-glitch', source: Sound.source }, '*');
     run();
   }
@@ -32,13 +33,13 @@
     }
     refresh();
   };
-  beat.addEventListener('click', () => attempt(async () => { if (Sound.source === 'none') await Sound.beat(); else Sound.stop(); }, 'The beat couldn’t start. Try once more.'));
+  beat.addEventListener('click', () => attempt(async () => { if (Sound.source === 'none') await Sound.beat(); else if (Sound.paused) await Sound.resume(); else Sound.stop(); }, 'The beat couldn’t start. Try once more.'));
   $('#song').addEventListener('change', (e) => {
     const file = e.target.files[0]; e.target.value = '';
-    if (file) attempt(() => Sound.song(file, () => { Sound.stop(); refresh(); }), 'That file wouldn’t play. Try an MP3, M4A or WAV.');
+    if (file) attempt(async () => { await Sound.song(file, () => { Sound.stop(); refresh(); }, refresh); if (Sound.source === 'song') say(`Playing ${file.name.replace(/\.\w{2,4}$/, '')}`); }, 'That file wouldn’t play. Try an MP3, M4A or WAV.');
   });
   const mode = { glitch: true, glitter: true };
-  Object.keys(mode).forEach((k) => $(`#${k}`).addEventListener('click', (e) => { mode[k] = !mode[k]; e.target.setAttribute('aria-pressed', mode[k]); run(); }));
+  Object.keys(mode).forEach((k) => $(`#${k}`).addEventListener('click', (e) => { mode[k] = !mode[k]; e.target.setAttribute('aria-pressed', mode[k]); if (going || !calm) run(); else { show.settle(mode); still(); } }));
   if (document.fullscreenEnabled) $('#full').addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}));
   else $('#full').remove();
 
@@ -86,23 +87,29 @@
 
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; // then nothing moves until someone asks for it
   let going = false, last = 0, t = 0, film; // film: the Record button, or nothing
+  // With less motion the picture comes to rest again, a moment after the last sound, touch or clip
+  const REST = 1500;
+  let moved = 0;
   function frame(now) {
     const real = Math.max(0, (now - last) / 1000), dt = Math.min(.05, real); last = now; t += dt;
     const sound = Sound.read(now);
     show.draw(t, dt, sound, mode, aim);
     film?.step();
     $('#clip').style.setProperty('--pump', (1.02 + .05 * sound.bass + .04 * sound.kick).toFixed(3));
+    if (Sound.busy && !Sound.paused || sound.on || fingers.size || document.body.classList.contains('recording')) moved = now;
+    if (calm && now - moved > REST) { going = false; return; }
     requestAnimationFrame(frame);
   }
-  function run() { if (!going) { going = true; last = performance.now(); requestAnimationFrame(frame); } }
+  function run() { moved = performance.now(); if (!going) { going = true; last = performance.now(); requestAnimationFrame(frame); } }
   // One picture for when nothing moves. Browsers drop it when the window is hidden or changes size, so then it is drawn again.
   const still = () => { if (!going) requestAnimationFrame(() => { if (!going) show.draw(0, .016, Sound.read(0), mode, aim); }); };
   if (calm) still(); else run();
   addEventListener('resize', still); addEventListener('focus', still);
-  const clips = Clips((on) => { show.open(on); run(); });
+  const clips = Clips((on) => { show.open(on); run(); }, say);
 
   // The Record button, hidden behind a flag: load.js says when its files are there
   if (typeof Film === 'function') film = Film({ stage, show, clips, say, run, two });
-  stage.addEventListener('webglcontextlost', () => location.reload());
+  // The page starts again when the graphics are lost, with the tag that was on the wall
+  stage.addEventListener('webglcontextlost', () => { try { sessionStorage.setItem('tag', $('#tag').value); } catch { /* then it starts with its own */ } location.reload(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) film?.save(); /* nothing is drawn while the window is hidden */ if (document.hidden && Sound.busy) { Sound.stop(); refresh(); } if (!document.hidden) still(); });
 })();
