@@ -19,6 +19,8 @@ The first version is done. The next step works when it looks good on camera behi
 ## Nonfunctional requirements
 
 - Never upload or record your songs
+- Warn about flashing lights before anything moves, and keep the video clips off until someone asks for them
+- No more fast flashes than WCAG 2.3.1 allows, outside the video clips
 - Respect a device's reduced motion setting
 - Lower the picture quality on slower devices to keep moving
 - Work on a computer and a phone without errors

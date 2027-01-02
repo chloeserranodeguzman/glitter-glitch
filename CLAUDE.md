@@ -10,8 +10,8 @@ The README's "How it works" table says what each file does.
 
 - with **Play the beat**, and with a file of your own
 - in a small window, where only the main buttons show
-- with reduced motion on: no video, and a still picture until something is pressed
-- with `npm run flashes`, when something changed that lights the wall. Fast flashes can give people a seizure
+- with reduced motion on: a still picture after Start, until something is pressed
+- with `npm run flashes`, when something changed that lights the wall. Fast flashes can give people a seizure. It takes some minutes and gives the same kind of answer on a slow computer
 - inside the portfolio, if messages between the two pages changed
 
 ## Never

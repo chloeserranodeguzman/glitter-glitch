@@ -96,8 +96,8 @@ const Visuals = (canvas) => {
         // A bubble in the lens under the visitor's finger
         vec2 near=(v-hand)*vec2(wide,1.);float bubble=exp(-dot(near,near)*250.)*force;
         u-=(v-hand)*bubble*.32;
-        // Glitch: rows and blocks slip sideways for a few frames at a time. Things move, they do not flash.
-        float tick=floor(t*9.);
+        // Glitch: rows and blocks slip sideways. They change five times a second, so by themselves they stay under three flashes
+        float tick=floor(t*5.);
         float row=floor(u.y*(10.+22.*hash(vec2(tick,3.))));
         float slip=step(1.-glitch*.32,hash(vec2(row,tick)))*(hash(vec2(tick,row))-.5)*.1;
         vec2 cell=floor(u*vec2(12.*wide,12.));

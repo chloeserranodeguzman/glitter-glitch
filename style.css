@@ -32,6 +32,15 @@ button,.button,.tag{display:inline-flex;align-items:center;gap:8px;min-height:44
 #back{position:fixed;left:50%;top:12px;translate:-50% 0;margin:0;padding:6px 12px;white-space:nowrap;background:var(--ink);color:#fff;pointer-events:none;opacity:0;transition:opacity .5s}
 .idle:not(:has(:is(#panel,#credit) :focus-visible)) #back{opacity:1}
 @media(hover:hover){.idle:has(:is(#panel,#credit):hover) #back{opacity:0!important}}
+/* The first thing to see. Behind it is one still picture, and not even the camcorder's light blinks */
+#warning{position:fixed;inset:0;z-index:2;display:grid;overflow:auto;padding:12px;background:#12061fd9}
+#warning[hidden]{display:none}
+#warning>div{margin:auto;max-width:440px;padding:20px;text-align:center;color:#fff;background:var(--ink);border:3px solid #fff;border-radius:14px}
+#warning h1{margin:0;font-size:24px}
+#warning p{margin:12px 0 18px;font:600 16px/1.45 system-ui,sans-serif}
+#start{padding:0 34px;font-size:18px;color:var(--ink);background:var(--pink)}
+main[inert] #rec b::before{animation:none}
+main[inert] #back{display:none}
 /* A little light on each switch, so on and off don't depend on telling green from blue */
 :is(#video,#glitch,#glitter)::before{content:"";flex:none;width:10px;height:10px;border:2px solid var(--ink)}
 :is(#video,#glitch,#glitter)[aria-pressed=true]::before{background:var(--ink)}
@@ -62,5 +71,5 @@ button,.button,.tag{display:inline-flex;align-items:center;gap:8px;min-height:44
 #video,#glitch,#glitter,#full{grid-column:span 3}#panel:has(#full[hidden]) :is(#video,#glitch,#glitter){grid-column:span 4}}
 /* In a small window only the essentials stay, so there is a picture left to look at */
 @media(max-height:440px){#hint,#panel>:not(#beat,#full,#note){display:none}#beat{min-height:44px;padding:0 14px;font-size:14px}#panel{padding:5px}#note{bottom:80px}}
-@media(max-height:240px){#rec{display:none}}
+@media(max-height:240px){#rec{display:none}#warning>div{padding:10px}#warning p{margin:6px 0 8px;font-size:14px}}
 

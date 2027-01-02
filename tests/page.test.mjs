@@ -45,7 +45,7 @@ async function context(size, { clips = true, ...options } = {}) { // clips: fals
   await it.route('https://www.youtube-nocookie.com/**', (route) => route.fulfill({ contentType: 'text/html', body: player }));
   return it;
 }
-async function open(size, { broken, first, flag = '', ...options } = {}) { // broken: it can't make videos. first: what to change before the page opens. flag: what comes after the address
+async function open(size, { broken, first, flag = '', start = true, ...options } = {}) { // broken: it can't make videos. first: what to change before the page opens. flag: what comes after the address. start: false leaves the warning about flashing lights
   const it = await context(size, options), page = await it.newPage(), wrong = [];
   page.setDefaultTimeout(60_000);
   page.on('console', (m) => { if (m.type() === 'error') wrong.push(m.text()); });
@@ -55,6 +55,7 @@ async function open(size, { broken, first, flag = '', ...options } = {}) { // br
   if (first) await first(page);
   await page.goto(site.address + flag);
   await page.waitForFunction(() => document.querySelector('#stage').width > 300); // app.js has started
+  if (start) await page.locator('#start').click();
   return { page, context: it, wrong };
 }
 const press = async (page, what) => { // the controls step aside when nobody moves, so move first
@@ -103,6 +104,8 @@ for (const size of Object.keys(SIZES)) describe(size, () => {
       await press(page, k); assert.equal(await pressed(page, k), 'false');
       await press(page, k); assert.equal(await pressed(page, k), 'true');
     }
+    assert.equal(await page.locator('#clip iframe').count(), 0, 'the clips start off');
+    await press(page, '#video');
     const clip = () => page.locator('#clip iframe').getAttribute('src'), first = await clip();
     await press(page, '#next');
     assert.notEqual(await clip(), first);
@@ -151,10 +154,36 @@ for (const size of Object.keys(SIZES)) describe(size, () => {
     await context.close();
   });
 
+  test('the warning about flashing lights comes first, and nothing moves or loads before Start', async () => {
+    const { page, context, wrong } = await open(size, { start: false });
+    await page.waitForFunction(() => document.fonts.check('100px Tag')); await frames(page, 10);
+    assert.ok(await page.locator('#warning').isVisible());
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'start');
+    await page.setViewportSize({ width: 320, height: 220 }); // also in a very small window
+    await page.locator('#start').scrollIntoViewIfNeeded();
+    const box = await page.locator('#start').boundingBox();
+    assert.ok(box.y >= 0 && box.y + box.height <= 220 && box.x >= 0 && box.x + box.width <= 320, JSON.stringify(box));
+    await page.setViewportSize(SIZES[size].viewport); await frames(page, 10);
+    await page.mouse.move(200, 300); await page.keyboard.press('Escape'); await page.keyboard.press('Tab');
+    const still = await picture(page); await frames(page, 20);
+    assert.equal(await picture(page), still, 'the wall is still');
+    assert.equal(await page.evaluate(() => document.querySelector('main').contains(document.activeElement)), false, 'the buttons behind it can’t be reached');
+    assert.equal(await page.locator('#clip iframe').count(), 0);
+    await page.locator('#start').press('Enter');
+    assert.equal(await page.locator('#warning').isVisible(), false);
+    await until(async () => await picture(page) !== still, 'the wall to move');
+    assert.equal(await page.locator('#clip iframe').count(), 0, 'the clips stay off');
+    assert.deepEqual(wrong, []);
+    await context.close();
+  });
+
   test('axe finds no accessibility problems', async () => {
-    const { page, context } = await open(size, { reducedMotion: 'reduce' });
+    const { page, context } = await open(size, { reducedMotion: 'reduce', start: false });
     await page.evaluate(AXE);
-    assert.deepEqual(await page.evaluate(async () => (await window.axe.run()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target)}`)), []);
+    const problems = () => page.evaluate(async () => (await window.axe.run()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target)}`));
+    assert.deepEqual(await problems(), [], 'the warning');
+    await page.locator('#start').click();
+    assert.deepEqual(await problems(), [], 'the page behind it');
     await context.close();
   });
 });
@@ -296,6 +325,7 @@ for (const [shape, width, height] of [['wide', 1920, 1080], ['tall', 1080, 1920]
   const { page, context, wrong } = await open('laptop', { flag: '?record', acceptDownloads: true });
   const has = (what) => page.evaluate((w) => performance.getEntriesByType('resource').some((r) => r.name.includes(w)), what);
   assert.equal(await has('mediabunny'), false, 'the page stays light until someone records');
+  await press(page, '#video');
   await press(page, '#beat'); await page.waitForFunction(() => Sound.source === 'beat');
   await press(page, '#record'); await press(page, `#${shape}`);
   await page.waitForFunction(() => /0:02/.test(document.querySelector('#record').textContent));
@@ -385,6 +415,10 @@ test('inside another page: it follows the levels, says what plays, and stops whe
   await inside.waitForFunction(() => document.querySelector('#stage')?.width > 300);
   const send = (data) => page.evaluate((d) => document.querySelector('iframe').contentWindow.postMessage({ app: 'glitter-glitch', ...d }, '*'), data);
   assert.equal(await inside.locator('#record').count(), 0, 'the sound is outside, so there is nothing to record here');
+  await send({ bass: .9, mid: .5, high: .4 }); await frames(inside, 5);
+  assert.equal(await inside.evaluate(() => Sound.read(performance.now()).on), false, 'the wall waits for Start, also with music from outside');
+  assert.equal(await page.evaluate(() => document.activeElement.tagName), 'BODY', 'the warning doesn’t pull the visitor into the frame');
+  await inside.locator('#start').click();
   await send({ bass: .9, mid: .5, high: .4 });
   await inside.waitForFunction(() => { const s = Sound.read(performance.now()); return s.on && s.bass > .3; });
   assert.equal(await inside.evaluate(() => document.body.classList.contains('waiting')), false, 'music from outside counts too, so Play does not stay in the way');
@@ -399,6 +433,7 @@ test('inside another page: it follows the levels, says what plays, and stops whe
 
 test('a clip that can’t load never shows, and the page says so', async () => {
   const { page, context } = await open('laptop', { clips: false });
+  await press(page, '#video');
   await page.locator('#note', { hasText: 'The clip couldn’t load' }).waitFor();
   assert.equal(await page.locator('#clip iframe').count(), 0);
   assert.equal(await page.locator('#video').getAttribute('aria-pressed'), 'false');
@@ -413,6 +448,7 @@ test('without one of its files, or without JavaScript, the page says what is wro
     const said = page.getByText(words);
     await said.waitFor();
     assert.ok(!await page.locator('#panel').isVisible(), `${lost}: no buttons that do nothing`);
+    assert.ok(!await page.locator('#warning').isVisible(), `${lost}: no warning over it`);
     await it.close();
   }
 });

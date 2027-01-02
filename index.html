@@ -13,6 +13,13 @@
 <link rel="stylesheet" href="start.css">
 </head>
 <body>
+<div id="warning" role="dialog" aria-modal="true" aria-labelledby="warning-title" aria-describedby="warning-text" hidden>
+  <div>
+    <h1 id="warning-title">Flashing lights</h1>
+    <p id="warning-text">The picture moves fast with the music, with glitter, glitches and bright colours. It could cause a seizure in people with photosensitive epilepsy. The video clips start off: nobody has checked them for flashes.</p>
+    <button type="button" id="start">Start</button>
+  </div>
+</div>
 <main>
 <div id="clip"></div>
 <canvas id="stage" role="img" aria-label="Graffiti, glitter and glitches moving with the music. Drag to spray."></canvas>
