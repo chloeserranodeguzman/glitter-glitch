@@ -10,7 +10,7 @@ One drawing, from the first step to the last. It was drawn from the code on Dece
 
 ```mermaid
 flowchart TD
-  OPEN["1. Open the page<br>and pick a sound"]:::tests --> BEAT["Play the beat<br>Made live in the browser"]:::tests
+  OPEN["1. Open the page,<br>read the flashing lights<br>warning, press Start<br>and pick a sound"]:::tests --> BEAT["Play the beat<br>Made live in the browser"]:::tests
   OPEN --> SONG["Your song<br>A file from your device"]:::tests
   SONG <--> BAD["The song won’t play<br>It says so, and<br>what to try"]:::tests
   SITE["Inside another website<br>It follows that site’s music"]:::tests --> SEE

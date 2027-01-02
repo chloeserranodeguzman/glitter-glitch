@@ -18,6 +18,18 @@
   });
   $('#panel').addEventListener('submit', (e) => { e.preventDefault(); $('#tag').blur(); });
 
+  // Nothing moves before someone has read about the flashing lights and pressed Start. Until then the wall is one still picture,
+  // also inside another page, whose music waits too.
+  let started = false;
+  const warning = $('#warning'), main = $('main');
+  warning.hidden = false; main.inert = true;
+  if (parent === window) $('#start').focus(); // inside another page that would pull the visitor to this one
+  $('#start').addEventListener('click', (e) => {
+    started = true; warning.hidden = true; main.inert = false;
+    if (!e.detail) beat.focus(); // pressed with the keyboard, which goes on from Play. With a mouse that would keep the controls in the picture
+    if (calm) still(); else run();
+  });
+
   function refresh() {
     beat.setAttribute('aria-pressed', Sound.source === 'beat');
     beat.textContent = Sound.source === 'none' ? 'Play the beat' : Sound.source === 'beat' ? 'Stop the beat' : Sound.paused ? 'Play the song' : 'Stop the song';
@@ -62,11 +74,11 @@
   addEventListener('message', (e) => {
     const said = Rules.message(e.data);
     if (said?.stop && Sound.busy) { Sound.stop(); refresh(); }
-    if (said?.levels) { begun(); Sound.levels(said.levels, performance.now()); run(); }
+    if (said?.levels && started) { begun(); Sound.levels(said.levels, performance.now()); run(); }
   });
 
   // Play stays in sight until the first press, or until the page around this one plays music
-  const begun = () => document.body.classList.remove('waiting');
+  const begun = () => { if (started) document.body.classList.remove('waiting'); };
   document.body.classList.add('waiting');
 
   // The controls step aside after three seconds without a move, a tap or a key. style.css keeps them while the keyboard or the mouse is on them.
@@ -100,10 +112,10 @@
     if (calm && now - moved > REST) { going = false; return; }
     requestAnimationFrame(frame);
   }
-  function run() { moved = performance.now(); if (!going) { going = true; last = performance.now(); requestAnimationFrame(frame); } }
+  function run() { if (!started) return; moved = performance.now(); if (!going) { going = true; last = performance.now(); requestAnimationFrame(frame); } }
   // One picture for when nothing moves. Browsers drop it when the window is hidden or changes size, so then it is drawn again.
   const still = () => { if (!going) requestAnimationFrame(() => { if (!going) show.draw(0, .016, Sound.read(0), mode, aim); }); };
-  if (calm) still(); else run();
+  still();
   addEventListener('resize', still); addEventListener('focus', still);
   const clips = Clips((on) => { show.open(on); run(); }, say);
 

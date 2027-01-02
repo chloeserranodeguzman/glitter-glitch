@@ -8,11 +8,12 @@ A music visualizer that sprays graffiti and throws glitter over weird clips from
 
 ## What you can do
 
+- A warning about **flashing lights** comes first. Nothing moves until you press **Start**.
 - **Play the beat** starts a two-step loop that is synthesized live in your browser. There are no audio files here.
 - **Your song** plays a file from your device. Nothing is uploaded or recorded.
 - **Tag** changes the lettering. It's sprayed by hand each time: every letter gets its own tilt, then come the crown, the underline and the drips.
 - **Drag** to spray thick glitter paint over everything. The colour shifts as you move, and flakes fly off the can. Click once for a big splat.
-- **Video** plays episodes of [Off the Air](https://www.youtube.com/@adultswim) behind the graffiti, muted, in YouTube's own player. **Next clip** changes the episode. While a video plays, the wall and the tag go see-through so you can watch it.
+- **Video** plays episodes of [Off the Air](https://www.youtube.com/@adultswim) behind the graffiti, muted, in YouTube's own player. **Next clip** changes the episode. It starts off, because nobody has checked the episodes for fast flashes. While a video plays, the wall and the tag go see-through so you can watch it.
 - The **glitter** is in 3D. Flakes drift behind and in front of the tag, catch the light, and fly at you on every kick.
 - **Glitch** and **Glitter** switch those effects on and off, separately.
 
@@ -51,7 +52,7 @@ The lettering is [Sedgwick Ave Display](https://fonts.google.com/specimen/Sedgwi
 
 There is no build step. `npm ci` once and then `npm test` runs the tests, which the page itself doesn't need. Run `npx http-server` in this folder, or put it on any static host.
 
-In a small window only the main buttons show, so there's room for the picture. Phones and older laptops get fewer pixels and fewer flakes when they fall behind, and get them back when they catch up. If your device asks for reduced motion, no video loads and the wall is a still picture until you press something.
+In a small window only the main buttons show, so there's room for the picture. Phones and older laptops get fewer pixels and fewer flakes when they fall behind, and get them back when they catch up. If your device asks for reduced motion, the wall stays a still picture after Start, until you press something.
 
 ## A test that is still hidden
 
@@ -70,5 +71,7 @@ Put it in an iframe and send it levels from 0 to 1 while your music plays:
 ```js
 viz.contentWindow.postMessage({ app: 'glitter-glitch', bass: .8, mid: .4, high: .2 }, '*');
 ```
+
+The wall follows them once the visitor has pressed Start on the warning about flashing lights.
 
 It sends back `{ app: 'glitter-glitch', source }` when someone starts or stops its own sound, so you can pause yours. Send `{ app: 'glitter-glitch', stop: true }` to stop the sound in here.

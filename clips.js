@@ -1,5 +1,5 @@
 // Episodes of Off the Air, played behind the graffiti by YouTube's own player from Adult Swim's channel.
-// Muted, so the music in here stays the soundtrack.
+// Muted, so the music in here stays the soundtrack. Off until someone presses Video: nobody has checked the episodes for fast flashes.
 const Clips = (reveal, say) => {
   const EPISODES = [
     ['Liquid', 'skD7r0yWOG4'], ['Dance', 'jBY1Wwt4IuA'], ['Sound', 'tpwe69g_7Sg'], ['Light', 'PhxE1RFtAWY'],
@@ -36,6 +36,5 @@ const Clips = (reveal, say) => {
   }
   button.addEventListener('click', () => (button.getAttribute('aria-pressed') === 'true' ? stop() : play()));
   $('#next').addEventListener('click', () => { at = (at + 1) % EPISODES.length; play(); });
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) play();
   return { play, stop, get on() { return button.getAttribute('aria-pressed') === 'true'; } };
 };
